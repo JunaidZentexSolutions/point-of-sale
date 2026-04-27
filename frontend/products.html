@@ -1,0 +1,1286 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>POS — Products</title>
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    /* === GLOBAL / THEME === */
+    :root{--primary:#0d6efd;--bg:#f5f6fa;--card-bg:#ffffff}
+    html,body{height:100%;}
+    body { font-family: "Segoe UI", Roboto, Arial, sans-serif; background: var(--bg); overflow-x: hidden; margin:0; }
+    /* Sidebar */
+    #sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 240px;
+      height: 100vh;
+      background: #0d6efd;
+      color: #fff;
+      z-index: 1100; /* 👈 force above everything */
+      display: flex;
+      flex-direction: column;
+      transform: translateX(0);
+      transition: transform .35s ease;
+      overflow: hidden; /* 👈 IMPORTANT */
+    }
+
+    /* Sidebar header */
+    #sidebar .sidebar-header {
+      padding: 1rem;
+      font-weight: bold;
+      text-align: center;
+      border-bottom: 1px solid rgba(255,255,255,.2);
+      flex-shrink: 0;
+    }
+
+    /* Nav container */
+    #sidebar .nav-wrapper {
+      flex: 1;
+      overflow-y: auto;   /* 👈 allow scroll */
+      padding: .5rem 0;
+    }
+
+    /* Nav links */
+    #sidebar .nav-link {
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      font-size: .95rem;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    #sidebar .nav-link:hover,
+    #sidebar .nav-link.active {
+      background: rgba(255,255,255,.2);
+      
+    }
+
+    /* ================= MOBILE / MD ================= */
+
+    @media (max-width: 992px) {
+      #sidebar {
+        transform: translateX(0); /* HIDDEN */
+      }
+
+      #sidebar.show {
+        transform: translateX(-100%);     /* SHOW */
+      }
+    }
+
+    /* ================= OVERLAY ================= */
+
+    #sidebar-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.35);
+      z-index: 1040;
+    }
+
+    #sidebar.show ~ #sidebar-overlay {
+      display: block;
+    }
+/* Active Link Styling */
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.3);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  font-weight: 600;
+  position: relative;
+}
+
+#sidebar .nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 60%;
+  background: white;
+  border-radius: 0 2px 2px 0;
+}
+
+/* Hover effect for all links */
+#sidebar .nav-link:hover {
+  background: rgba(255,255,255,.2);
+  
+}
+    /* ================= MAIN CONTENT ================= */
+
+    #main-content {
+      margin-left: 240px;
+      transition: margin-left .35s ease;
+    }
+
+    @media (max-width: 992px) {
+      #main-content {
+        margin-left: 0;
+      }
+    }
+    /* === NAVBAR === */
+    .navbar {
+      background:#fff;
+      box-shadow:0 2px 6px rgba(0,0,0,.1);
+      position:sticky; top:0; z-index:1030; flex-wrap:wrap;
+    }
+    #top-actions { display:flex; align-items:center; gap:8px; margin-left:auto; }
+    #sidebarToggle { display:none; }
+    @media(max-width:992px){ #sidebarToggle { display:inline-flex !important; order:1; margin-left:5px; } }
+    /* Cards & layout */
+    .card{ border:none; border-radius:10px; background:var(--card-bg); box-shadow:0 6px 18px rgba(13,42,97,.06); }
+    .card .card-title{ font-weight:600 }
+    .btn-action{ transition: transform .18s ease }
+    .btn-action:hover{ transform:scale(1.05) }
+
+    .form-section{ border:1px solid #e6e9ef; border-radius:8px; margin-bottom:12px; background:#fff; overflow:hidden; transition:max-height .35s ease }
+    .form-section-header{ padding:10px 14px; display:flex; align-items:center; font-weight:600; background:#f8f9fb; cursor:pointer }
+    .form-section-body{ padding:12px }
+    .collapse-icon{ transition: transform .3s }
+    .collapsed .collapse-icon{ transform:rotate(-90deg) }
+
+    /* table */
+    .table thead th { background:#dbe9ff; font-weight:900; font-family:"Segoe UI",sans-serif; font-size:0.9rem; color:#0d3a66; }
+    .table-hover tbody tr:hover{ background-color:#eaf2ff }
+
+    /* small helpers */
+    .company-logo{ max-width:120px; border-radius:10px }
+    .img-preview{ max-width:88px; max-height:88px; object-fit:cover; border-radius:8px; border:1px solid #e6e6e6 }
+
+    /* responsive tweaks for small screens */
+    @media(max-width:575px){ .table-responsive{ font-size:.94rem } .navbar .me-auto{ padding-left:8px } }
+
+    /* validation stronger red */
+    .form-control.is-invalid{ box-shadow:none; border-color:#dc3545 }
+
+    /* ensure table uses same font family/weight as company page */
+    table, th, td { font-family: "Segoe UI", Roboto, Arial, sans-serif; font-size: 0.95rem; font-weight: 500; }
+
+    /* small spacing in top actions to align toggle */
+    #top-actions .btn { height:38px; }
+
+    /* Suggestions dropdown */
+    .suggestions-container {
+      position: relative;
+      width: 100%;
+    }
+
+    .suggestions-list {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: white;
+      border: 1px solid #ddd;
+      border-top: none;
+      border-radius: 0 0 4px 4px;
+      max-height: 200px;
+      overflow-y: auto;
+      z-index: 1000;
+      display: none;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    .suggestions-list.show {
+      display: block;
+    }
+
+    .suggestion-item {
+      padding: 8px 12px;
+      cursor: pointer;
+      border-bottom: 1px solid #f5f5f5;
+      transition: background-color 0.15s;
+    }
+
+    .suggestion-item:hover {
+      background-color: #e6f0ff;
+    }
+
+    .suggestion-item.selected {
+      background-color: #0d6efd;
+      color: white;
+    }
+
+    .suggestion-item:last-child {
+      border-bottom: none;
+    }
+
+    /* Highlight selected suggestion */
+    .suggestion-item.active {
+      background-color: #e6f0ff;
+      font-weight: 600;
+    }
+
+    /* Focus styling for inputs */
+    .form-control:focus {
+      border-color: #0d6efd;
+      box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+    }
+
+    /* Clear button for search fields */
+    .clear-search {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: #888;
+      cursor: pointer;
+      display: none;
+    }
+
+    .clear-search:hover {
+      color: #333;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div id="sidebar"></div>
+<div id="sidebar-overlay"></div>
+
+<!-- Main Content -->
+<div id="main-content">
+  <nav class="navbar px-3 d-flex align-items-center">
+    <span class="navbar-brand fw-bold">Products Management</span>
+    <div id="top-actions" class="ms-auto d-flex align-items-center gap-2">
+      <button id="btn-new" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i> New</button>
+      <button class="btn btn-outline-primary" id="btn-refresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+      <button id="sidebarToggle" class="btn btn-outline-primary" title="Toggle sidebar" aria-label="Toggle sidebar" style="display:none;">
+        <i class="bi bi-list"></i>
+      </button>
+    </div>
+  </nav>
+
+  <main class="container py-4">
+
+    <div class="form-section mb-3" id="quickAddPanel" style="max-height:0; overflow:hidden;">
+      <div class="form-section-header d-flex align-items-center" id="quickAddHeader">
+        <div>Quick Add Product</div>
+        <i class="bi bi-chevron-down ms-auto collapse-icon"></i>
+      </div>
+      <div class="form-section-body">
+        <form id="quickAddForm" class="row g-2">
+          <div class="col-md-4">
+            <input type="text" id="quickName" class="form-control" placeholder="Name">
+          </div>
+          <div class="col-md-3">
+            <input type="text" id="quickSku" class="form-control" placeholder="SKU">
+          </div>
+          <div class="col-md-3">
+            <input type="number" id="quickPrice" class="form-control" placeholder="Selling Price">
+          </div>
+          <div class="col-md-2 text-end">
+            <button type="button" id="quickAddBtn" class="btn btn-primary">Add</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
+      <div id="stats" class="text-muted small"></div>
+      <div class="d-flex gap-2 align-items-center">
+        <input type="text" id="searchInput" class="form-control" placeholder="Search by Name" style="width:280px;">
+        <select id="rowsPerPage" class="form-select" style="width:100px;">
+  <option value="10" selected>10</option>
+  <option value="50">50</option>
+  <option value="100">100</option>
+  <option value="250">250</option>
+  <option value="500">500</option>
+  <option value="750">750</option>
+  <option value="1000">1000</option>
+</select>
+      </div>
+    </div>
+
+    <div id="alert-placeholder"></div>
+
+    <div class="card">
+      <div class="card-body p-3">
+        <h5 class="card-title mb-3"><i class="bi bi-list-task me-1"></i> Product List</h5>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Image</th>
+                <th>Name</th>
+                <th>Category</th>
+                <th>Unit</th>
+                <th>Purchase</th>
+                <th>Selling</th>
+                <th>Stock</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="products-tbody"></tbody>
+          </table>
+          <div class="d-flex justify-content-end mt-2">
+            <ul class="pagination mt-0" id="pagination"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Modal: Create/Edit Product -->
+<div class="modal fade" id="productModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <form id="productForm" class="modal-content" enctype="multipart/form-data">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalTitle">New Product</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="productId" name="id" />
+        <input type="hidden" id="categoryIdHidden" name="category_id" />
+        <input type="hidden" id="unitIdHidden" name="unit_id" />
+
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Product Name</label>
+            <input type="text" id="productName" name="name" class="form-control" required />
+            <div class="invalid-feedback" id="nameFeedback" style="display:none;"></div>
+          </div>
+
+          <div class="col-md-6 suggestions-container">
+            <label class="form-label">Category (search then select)</label>
+            <div class="position-relative">
+              <input type="text" id="categorySearch" class="form-control" placeholder="Type to search category" autocomplete="off">
+              <button type="button" class="clear-search" id="clearCategorySearch" title="Clear search">
+                <i class="bi bi-x-circle"></i>
+              </button>
+            </div>
+            <div class="suggestions-list" id="categorySuggestions"></div>
+          </div>
+
+          <div class="col-md-6 suggestions-container">
+            <label class="form-label">Unit (search then select)</label>
+            <div class="position-relative">
+              <input type="text" id="unitSearch" class="form-control" placeholder="Type to search unit" autocomplete="off">
+              <button type="button" class="clear-search" id="clearUnitSearch" title="Clear search">
+                <i class="bi bi-x-circle"></i>
+              </button>
+            </div>
+            <div class="suggestions-list" id="unitSuggestions"></div>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label">Purchase Price</label>
+            <input type="number" id="purchasePrice" name="purchase_price" class="form-control" step="0.01" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Selling Price</label>
+            <input type="number" id="sellingPrice" name="selling_price" class="form-control" step="0.01" required />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Stock Quantity</label>
+            <input type="number" id="stockQuantity" name="stock_quantity" class="form-control" step="1" />
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label">Low Stock Threshold</label>
+            <input type="number" id="lowStockThreshold" name="low_stock_threshold" class="form-control" step="1" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Active</label>
+            <select id="isActive" name="is_active" class="form-select">
+              <option value="true">Yes</option>
+              <option value="false">No</option>
+            </select>
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label">Product Image</label>
+            <input type="file" id="productImage" name="image" class="form-control" accept="image/*" />
+            <div class="mt-2">
+              <img id="existingImagePreview" src="" alt="" class="img-preview" style="display:none;">
+              <img id="newImagePreview" src="" alt="" class="img-preview" style="display:none;margin-left:8px;">
+            </div>
+          </div>
+
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <!-- ✅ Added id only for focus/keyboard -->
+        <button id="saveBtn" type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i> Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Delete confirm -->
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-body text-center p-4">
+        <p class="mb-3">Are you sure you want to delete this product?</p>
+        <button class="btn btn-danger me-2" id="confirmDeleteBtn"><i class="bi bi-trash"></i> Delete</button>
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="assests/config.js"></script>
+<script>
+const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+if (!permissions.includes("products_view")) {
+    window.location.href = "unauthorized.html";
+}
+
+fetch('sidebar.html')
+    .then(response => response.text())
+    .then(data => {
+        document.getElementById('sidebar').innerHTML = data;
+
+        // 🔐 PERMISSION LOGIC (IMPORTANT)
+        const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+        document.querySelectorAll("#sidebar [data-permission]").forEach(item => {
+            const requiredPermission = item.getAttribute("data-permission");
+
+            if (!permissions.includes(requiredPermission)) {
+                item.style.display = "none";
+            }
+        });
+    })
+    .catch(error => console.error('Sidebar load error:', error));
+
+/* ------------------ CONFIG ------------------ */
+//const API_BASE = "http://127.0.0.1:8000";
+const PRODUCTS_ENDPOINT = API_BASE + "products";
+const CATEGORIES_ENDPOINT = API_BASE + "categories";
+const UNITS_ENDPOINT = API_BASE + "units";
+
+/* ------------------ STATE ------------------ */
+let productsData = [], categoriesData = [], unitsData = [];
+let currentPage = 1, rowsPerPage = 10;
+let deletingId = null;
+let isNameValid = true;
+
+// ✅ Prevent double-submit (Enter duplication fix)
+let isSubmitting = false;
+
+// Variables for suggestions
+let categorySuggestions = [];
+let unitSuggestions = [];
+let activeCategoryIndex = -1;
+let activeUnitIndex = -1;
+
+/* ------------------ ELEMENTS ------------------ */
+const tbody = document.getElementById("products-tbody");
+const paginationContainer = document.getElementById("pagination");
+const searchInput = document.getElementById("searchInput");
+const productForm = document.getElementById("productForm");
+const modalTitle = document.getElementById("modalTitle");
+const productModal = new bootstrap.Modal(document.getElementById("productModal"));
+const confirmDeleteModal = new bootstrap.Modal(document.getElementById("confirmDeleteModal"));
+const alertPlaceholder = document.getElementById("alert-placeholder");
+const productImageInput = document.getElementById("productImage");
+const existingImagePreview = document.getElementById("existingImagePreview");
+const newImagePreview = document.getElementById("newImagePreview");
+const nameInput = document.getElementById("productName");
+const nameFeedback = document.getElementById("nameFeedback");
+const rowsPerPageSel = document.getElementById("rowsPerPage");
+const sidebarToggle = document.getElementById('sidebarToggle');
+const quickAddPanel = document.getElementById('quickAddPanel');
+const quickAddHeader = document.getElementById('quickAddHeader');
+const quickAddBtn = document.getElementById('quickAddBtn');
+const btnRefresh = document.getElementById('btn-refresh');
+
+// Search fields
+const categorySearch = document.getElementById('categorySearch');
+const unitSearch = document.getElementById('unitSearch');
+const categoryIdHidden = document.getElementById('categoryIdHidden');
+const unitIdHidden = document.getElementById('unitIdHidden');
+
+// Suggestions containers
+const categorySuggestionsEl = document.getElementById('categorySuggestions');
+const unitSuggestionsEl = document.getElementById('unitSuggestions');
+
+// Clear buttons
+const clearCategorySearch = document.getElementById('clearCategorySearch');
+const clearUnitSearch = document.getElementById('clearUnitSearch');
+
+// ✅ Save button reference for focus
+const saveBtn = document.getElementById('saveBtn');
+
+/* ------------------ HELPERS ------------------ */
+function showAlert(msg, type="success", timeout=3000){
+  const wrap=document.createElement("div");
+  wrap.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show" role="alert">${msg}<button class="btn-close" data-bs-dismiss="alert"></button></div>`;
+  alertPlaceholder.append(wrap);
+  if(timeout) setTimeout(()=>{ try{ wrap.remove(); }catch(e){} }, timeout);
+}
+
+function escapeHtml(text){
+  if(text === null || text === undefined) return '';
+  return String(text).replace(/[&<>"'`=\/]/g, function(s){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','/':'&#x2F;','`':'&#x60;','=':'&#x3D;'}[s];
+  });
+}
+
+/* ------------------ FETCH DATA ------------------ */
+async function fetchProducts(){
+  try{
+    const [pRes, cRes, uRes] = await Promise.all([
+      fetch(`${PRODUCTS_ENDPOINT}/`),
+      fetch(`${CATEGORIES_ENDPOINT}/`),
+      fetch(`${UNITS_ENDPOINT}/`)
+    ]);
+    if(!pRes.ok) throw new Error('Failed to load products');
+    productsData = await pRes.json();
+    categoriesData = cRes.ok ? await cRes.json() : [];
+    unitsData = uRes.ok ? await uRes.json() : [];
+    renderProducts();
+  }catch(err){
+    showAlert('Failed to load data: '+err.message,'danger',5000);
+  }
+}
+
+/* ------------------ RENDER PRODUCTS & PAGINATION ------------------ */
+function renderProducts(){
+  const q = (searchInput.value||"").trim().toLowerCase();
+  const filtered = productsData.filter(p=>{
+    return (p.name && p.name.toLowerCase().includes(q));
+  });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
+  if(currentPage>totalPages) currentPage = totalPages;
+  tbody.innerHTML = '';
+
+  const slice = filtered.slice((currentPage-1)*rowsPerPage, currentPage*rowsPerPage);
+  slice.forEach((p,i)=>{
+    const category = categoriesData.find(c=>c.id===p.category_id)?.name || '-';
+    const unit = unitsData.find(u=>u.id===p.unit_id)?.name || '-';
+    const imgSrc = p.image_path ? `${API_BASE}${p.image_path}` : 'https://via.placeholder.com/50';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${(currentPage-1)*rowsPerPage + i + 1}</td>
+      <td><img src="${imgSrc}" width="50" height="50" class="rounded"></td>
+      <td>${escapeHtml(p.name)}</td>
+      <td>${escapeHtml(category)}</td>
+      <td>${escapeHtml(unit)}</td>
+      <td>${(p.purchase_price!=null)?Number(p.purchase_price).toFixed(2):'0.00'}</td>
+      <td>${(p.selling_price!=null)?Number(p.selling_price).toFixed(2):'0.00'}</td>
+      <td>${p.stock_quantity||0}</td>
+      <td>${p.is_active?'<span class="badge bg-success">Active</span>':'<span class="badge bg-danger">Inactive</span>'}</td>
+      <td>
+        <button class="btn btn-sm btn-outline-primary me-1" onclick="editProduct(${p.id})"><i class="bi bi-pencil"></i></button>
+        <button class="btn btn-sm btn-outline-danger" onclick="confirmDelete(${p.id})"><i class="bi bi-trash"></i></button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+
+  renderPagination(filtered.length);
+  const stats = document.getElementById('stats');
+  if(stats) stats.textContent = `${filtered.length} product(s)`;
+}
+
+function renderPagination(totalItems){
+  const pageCount = Math.max(1, Math.ceil(totalItems / rowsPerPage));
+  paginationContainer.innerHTML = '';
+  for(let i=1;i<=pageCount;i++){
+    const li = document.createElement('li');
+    li.className = `page-item ${i===currentPage? 'active' : ''}`;
+    li.innerHTML = `<a class="page-link" href="#">${i}</a>`;
+    li.addEventListener('click', (e)=>{ e.preventDefault(); currentPage=i; renderProducts(); });
+    paginationContainer.appendChild(li);
+  }
+}
+
+
+
+
+
+
+
+
+// Function to set active link based on current page
+function setActiveSidebarLink() {
+  // Get current page filename
+  const currentPage = window.location.pathname.split('/').pop();
+  
+  const navLinks = document.querySelectorAll('#sidebar .nav-link');
+  
+  navLinks.forEach(link => {
+    const linkHref = link.getAttribute('href');
+    
+    // Check if current page matches link href
+    if (linkHref === currentPage) {
+      link.classList.add('active');
+    } else {
+      link.classList.remove('active');
+    }
+  });
+}
+
+// Use this code after sidebar is loaded
+fetch('sidebar.html')
+  .then(response => response.text())
+  .then(data => {
+    document.getElementById('sidebar').innerHTML = data;
+    
+    // Set active link after sidebar is loaded
+    setTimeout(setActiveSidebarLink, 100);
+  })
+  .catch(error => {
+    console.error('Sidebar load error:', error);
+  });
+
+
+
+
+
+
+
+/* ------------------ SUGGESTIONS FUNCTIONS ------------------ */
+function showCategorySuggestions() {
+  const searchTerm = categorySearch.value.trim().toLowerCase();
+  categorySuggestions = categoriesData.filter(cat =>
+    cat.name.toLowerCase().includes(searchTerm)
+  );
+
+  if (searchTerm === '' || categorySuggestions.length === 0) {
+    categorySuggestionsEl.classList.remove('show');
+    activeCategoryIndex = -1;
+    clearCategorySearch.style.display = 'none';
+    return;
+  }
+
+  categorySuggestionsEl.innerHTML = '';
+  categorySuggestions.forEach((cat, index) => {
+    const div = document.createElement('div');
+    div.className = `suggestion-item ${index === activeCategoryIndex ? 'active' : ''}`;
+    div.textContent = cat.name;
+    div.dataset.id = cat.id;
+    div.dataset.name = cat.name;
+    div.addEventListener('click', () => {
+      selectCategory(cat.id, cat.name);
+    });
+    categorySuggestionsEl.appendChild(div);
+  });
+
+  categorySuggestionsEl.classList.add('show');
+  clearCategorySearch.style.display = 'block';
+}
+
+function showUnitSuggestions() {
+  const searchTerm = unitSearch.value.trim().toLowerCase();
+  unitSuggestions = unitsData.filter(unit =>
+    unit.name.toLowerCase().includes(searchTerm)
+  );
+
+  if (searchTerm === '' || unitSuggestions.length === 0) {
+    unitSuggestionsEl.classList.remove('show');
+    activeUnitIndex = -1;
+    clearUnitSearch.style.display = 'none';
+    return;
+  }
+
+  unitSuggestionsEl.innerHTML = '';
+  unitSuggestions.forEach((unit, index) => {
+    const div = document.createElement('div');
+    div.className = `suggestion-item ${index === activeUnitIndex ? 'active' : ''}`;
+    div.textContent = unit.name;
+    div.dataset.id = unit.id;
+    div.dataset.name = unit.name;
+    div.addEventListener('click', () => {
+      selectUnit(unit.id, unit.name);
+    });
+    unitSuggestionsEl.appendChild(div);
+  });
+
+  unitSuggestionsEl.classList.add('show');
+  clearUnitSearch.style.display = 'block';
+}
+
+function selectCategory(id, name) {
+  categorySearch.value = name;
+  categoryIdHidden.value = id;
+  categorySuggestionsEl.classList.remove('show');
+  activeCategoryIndex = -1;
+  clearCategorySearch.style.display = 'block';
+
+  // Auto-focus to unit field after selection
+  setTimeout(() => unitSearch.focus(), 10);
+}
+
+function selectUnit(id, name) {
+  unitSearch.value = name;
+  unitIdHidden.value = id;
+  unitSuggestionsEl.classList.remove('show');
+  activeUnitIndex = -1;
+  clearUnitSearch.style.display = 'block';
+
+  // Auto-focus to purchase price after selection
+  setTimeout(() => document.getElementById('purchasePrice').focus(), 10);
+}
+
+function hideAllSuggestions() {
+  categorySuggestionsEl.classList.remove('show');
+  unitSuggestionsEl.classList.remove('show');
+  activeCategoryIndex = -1;
+  activeUnitIndex = -1;
+}
+
+/* ------------------ CLEAR SEARCH FUNCTIONS ------------------ */
+clearCategorySearch.addEventListener('click', function() {
+  categorySearch.value = '';
+  categoryIdHidden.value = '';
+  categorySuggestionsEl.classList.remove('show');
+  clearCategorySearch.style.display = 'none';
+  categorySearch.focus();
+});
+
+clearUnitSearch.addEventListener('click', function() {
+  unitSearch.value = '';
+  unitIdHidden.value = '';
+  unitSuggestionsEl.classList.remove('show');
+  clearUnitSearch.style.display = 'none';
+  unitSearch.focus();
+});
+
+/* ------------------ KEYBOARD NAVIGATION FOR SUGGESTIONS ------------------ */
+function setupSuggestionsKeyboardNavigation() {
+  // Category keyboard handling
+  categorySearch.addEventListener('keydown', function(e) {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (categorySuggestions.length > 0) {
+        activeCategoryIndex = (activeCategoryIndex + 1) % categorySuggestions.length;
+        updateCategorySelection();
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (categorySuggestions.length > 0) {
+        activeCategoryIndex = activeCategoryIndex <= 0 ? categorySuggestions.length - 1 : activeCategoryIndex - 1;
+        updateCategorySelection();
+      }
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (activeCategoryIndex >= 0 && categorySuggestions[activeCategoryIndex]) {
+        selectCategory(
+          categorySuggestions[activeCategoryIndex].id,
+          categorySuggestions[activeCategoryIndex].name
+        );
+      } else if (categorySearch.value.trim() !== '' && categorySuggestions.length > 0) {
+        // If Enter pressed with text but no selection, select first suggestion
+        selectCategory(categorySuggestions[0].id, categorySuggestions[0].name);
+      } else {
+        // If no suggestions, move to next field
+        unitSearch.focus();
+      }
+    } else if (e.key === "Escape") {
+      hideAllSuggestions();
+      this.blur();
+    } else if (e.key === "Tab") {
+      // Hide suggestions on tab
+      hideAllSuggestions();
+    }
+  });
+
+  categorySearch.addEventListener('input', function() {
+    activeCategoryIndex = -1;
+    showCategorySuggestions();
+  });
+
+  categorySearch.addEventListener('focus', function() {
+    if (this.value.trim() !== '') {
+      showCategorySuggestions();
+    }
+  });
+
+  // Unit keyboard handling
+  unitSearch.addEventListener('keydown', function(e) {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (unitSuggestions.length > 0) {
+        activeUnitIndex = (activeUnitIndex + 1) % unitSuggestions.length;
+        updateUnitSelection();
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (unitSuggestions.length > 0) {
+        activeUnitIndex = activeUnitIndex <= 0 ? unitSuggestions.length - 1 : activeUnitIndex - 1;
+        updateUnitSelection();
+      }
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (activeUnitIndex >= 0 && unitSuggestions[activeUnitIndex]) {
+        selectUnit(
+          unitSuggestions[activeUnitIndex].id,
+          unitSuggestions[activeUnitIndex].name
+        );
+      } else if (unitSearch.value.trim() !== '' && unitSuggestions.length > 0) {
+        // If Enter pressed with text but no selection, select first suggestion
+        selectUnit(unitSuggestions[0].id, unitSuggestions[0].name);
+      } else {
+        // If no suggestions, move to next field
+        document.getElementById('purchasePrice').focus();
+      }
+    } else if (e.key === "Escape") {
+      hideAllSuggestions();
+      this.blur();
+    } else if (e.key === "Tab") {
+      // Hide suggestions on tab
+      hideAllSuggestions();
+    }
+  });
+
+  unitSearch.addEventListener('input', function() {
+    activeUnitIndex = -1;
+    showUnitSuggestions();
+  });
+
+  unitSearch.addEventListener('focus', function() {
+    if (this.value.trim() !== '') {
+      showUnitSuggestions();
+    }
+  });
+
+  // Update selection highlighting
+  function updateCategorySelection() {
+    const items = categorySuggestionsEl.querySelectorAll('.suggestion-item');
+    items.forEach((item, index) => {
+      item.classList.toggle('active', index === activeCategoryIndex);
+      if (index === activeCategoryIndex) {
+        item.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
+
+  function updateUnitSelection() {
+    const items = unitSuggestionsEl.querySelectorAll('.suggestion-item');
+    items.forEach((item, index) => {
+      item.classList.toggle('active', index === activeUnitIndex);
+      if (index === activeUnitIndex) {
+        item.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
+
+  // Click outside to close suggestions
+  document.addEventListener('click', function(e) {
+    if (!categorySearch.contains(e.target) && !categorySuggestionsEl.contains(e.target)) {
+      categorySuggestionsEl.classList.remove('show');
+    }
+    if (!unitSearch.contains(e.target) && !unitSuggestionsEl.contains(e.target)) {
+      unitSuggestionsEl.classList.remove('show');
+    }
+  });
+}
+
+/* ------------------ FORM FIELD KEYBOARD NAVIGATION ------------------ */
+function setupFormKeyboardNavigation() {
+  const fields = [
+    {id: 'productName', element: document.getElementById('productName')},
+    {id: 'categorySearch', element: categorySearch},
+    {id: 'unitSearch', element: unitSearch},
+    {id: 'purchasePrice', element: document.getElementById('purchasePrice')},
+    {id: 'sellingPrice', element: document.getElementById('sellingPrice')},
+    {id: 'stockQuantity', element: document.getElementById('stockQuantity')},
+    {id: 'lowStockThreshold', element: document.getElementById('lowStockThreshold')},
+    {id: 'isActive', element: document.getElementById('isActive')}
+    // ✅ NOTE: productImage is removed from this generic loop (duplicate submit fix)
+  ];
+
+  for (let i = 0; i < fields.length; i++) {
+    const field = fields[i];
+
+    if (field.id === 'categorySearch' || field.id === 'unitSearch') {
+      // Already handled separately
+      continue;
+    }
+
+    field.element.addEventListener('keydown', function(e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+
+        if (field.id === 'isActive') {
+          // ✅ Active field se Enter karne par Image field me focus
+          setTimeout(() => {
+            productImageInput.focus();
+          }, 10);
+        } else {
+          // Move to next field
+          const nextIndex = i + 1;
+          if (nextIndex < fields.length) {
+            if (fields[nextIndex].id === 'categorySearch' && categoriesData.length > 0) {
+              setTimeout(() => {
+                if (categorySearch.value.trim() !== '') showCategorySuggestions();
+              }, 10);
+            } else if (fields[nextIndex].id === 'unitSearch' && unitsData.length > 0) {
+              setTimeout(() => {
+                if (unitSearch.value.trim() !== '') showUnitSuggestions();
+              }, 10);
+            }
+            fields[nextIndex].element.focus();
+          } else {
+            // If last in list (isActive not included here), focus image
+            productImageInput.focus();
+          }
+        }
+      }
+    });
+  }
+
+  // Special handling for Active field (keep)
+  const isActiveField = document.getElementById('isActive');
+  isActiveField.addEventListener('keydown', function(e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      setTimeout(() => {
+        productImageInput.focus();
+      }, 10);
+    }
+  });
+
+  // ✅ Image field keyboard handling (final behavior)
+  productImageInput.addEventListener('keydown', function(e) {
+    // Left/Right arrow se Save button pe jump
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      setTimeout(() => saveBtn.focus(), 10);
+      return;
+    }
+
+    if (e.key === "Enter") {
+      e.preventDefault();
+
+      // 1) Agar image selected nahi => picker open
+      if (!productImageInput.files || productImageInput.files.length === 0) {
+        productImageInput.click();
+        return;
+      }
+
+      // 2) Agar image already selected => Save once
+      if (!isSubmitting) {
+        productForm.requestSubmit();
+      }
+    }
+  });
+
+  // ✅ After selecting an image, Enter should save (user flow friendly)
+  productImageInput.addEventListener('change', function() {
+    // Image select ke baad focus image pe hi rahe; user Enter kare to save ho
+    // (No auto submit here; only on Enter)
+    // Optional: if you want focus to saveBtn, uncomment below:
+    // setTimeout(() => saveBtn.focus(), 10);
+  });
+}
+
+/* ------------------ SEARCH & ROWS PER PAGE ------------------ */
+searchInput.addEventListener('input', ()=>{ currentPage=1; renderProducts(); });
+rowsPerPageSel.addEventListener('change', (e)=>{ rowsPerPage = parseInt(e.target.value); currentPage=1; renderProducts(); });
+
+/* ------------------ CREATE / UPDATE PRODUCT ------------------ */
+productForm.addEventListener('submit', async (e)=>{
+  e.preventDefault();
+
+  // ✅ Guard: prevent duplicate submit (Enter issue)
+  if (isSubmitting) return;
+  isSubmitting = true;
+  if (saveBtn) saveBtn.disabled = true;
+
+  try {
+    // Validate category and unit selection
+    if (!categoryIdHidden.value || !unitIdHidden.value) {
+      showAlert('Please select a valid category and unit.','danger');
+      return;
+    }
+
+    const purchase = parseFloat(document.getElementById('purchasePrice').value || 0);
+    const selling = parseFloat(document.getElementById('sellingPrice').value || 0);
+    if(selling <= purchase){
+      document.getElementById('sellingPrice').classList.add('is-invalid');
+      showAlert('Selling price must be greater than purchase price.','danger');
+      return;
+    } else {
+      document.getElementById('sellingPrice').classList.remove('is-invalid');
+    }
+
+    validateNameUnique();
+    if(!isNameValid){
+      showAlert('Please fix validation errors before saving.','danger');
+      return;
+    }
+
+    const id = document.getElementById('productId').value;
+    const form = new FormData(productForm);
+    form.set('category_id', categoryIdHidden.value);
+    form.set('unit_id', unitIdHidden.value);
+    if(productImageInput.files && productImageInput.files.length>0){
+      form.set('image', productImageInput.files[0], productImageInput.files[0].name);
+    }
+
+    const url = id ? `${PRODUCTS_ENDPOINT}/${id}` : `${PRODUCTS_ENDPOINT}/`;
+    const method = id ? 'PUT' : 'POST';
+
+    const res = await fetch(url, { method, body: form });
+    const data = await res.json().catch(()=>({}));
+    if(!res.ok) throw new Error(data.detail || res.statusText || 'Request failed');
+    showAlert(id? 'Product updated' : 'Product created', 'success');
+    productModal.hide();
+    resetFormFilePreviews();
+    await fetchProducts();
+  } catch(err){
+    showAlert('Error: '+err.message,'danger',6000);
+  } finally {
+    isSubmitting = false;
+    if (saveBtn) saveBtn.disabled = false;
+  }
+});
+
+/* ------------------ EDIT / FILL FORM ------------------ */
+async function editProduct(id){
+  try{
+    const res = await fetch(`${PRODUCTS_ENDPOINT}/${id}`);
+    if(!res.ok) throw new Error('Failed to fetch product');
+    const p = await res.json();
+    fillFormWithProduct(p);
+    validateNameUnique();
+    productModal.show();
+  }catch(err){
+    showAlert('Error fetching product: '+err.message,'danger');
+  }
+}
+
+function fillFormWithProduct(p){
+  document.getElementById('productId').value = p.id;
+  document.getElementById('productName').value = p.name||'';
+
+  const cat = categoriesData.find(c=>c.id===p.category_id);
+  if(cat){
+    categorySearch.value = cat.name;
+    categoryIdHidden.value = cat.id;
+    clearCategorySearch.style.display = 'block';
+  } else {
+    categorySearch.value = '';
+    categoryIdHidden.value = '';
+    clearCategorySearch.style.display = 'none';
+  }
+
+  const unit = unitsData.find(u=>u.id===p.unit_id);
+  if(unit){
+    unitSearch.value = unit.name;
+    unitIdHidden.value = unit.id;
+    clearUnitSearch.style.display = 'block';
+  } else {
+    unitSearch.value = '';
+    unitIdHidden.value = '';
+    clearUnitSearch.style.display = 'none';
+  }
+
+  document.getElementById('purchasePrice').value = p.purchase_price ?? '';
+  document.getElementById('sellingPrice').value = p.selling_price ?? '';
+  document.getElementById('stockQuantity').value = p.stock_quantity ?? '';
+  document.getElementById('lowStockThreshold').value = p.low_stock_threshold ?? '';
+  document.getElementById('isActive').value = String(p.is_active ?? true);
+
+  if(p.image_path){
+    existingImagePreview.src = `${API_BASE}/${p.image_path}`;
+    existingImagePreview.style.display='inline-block';
+  } else {
+    existingImagePreview.style.display='none';
+  }
+  newImagePreview.style.display='none';
+  modalTitle.textContent = 'Edit Product';
+  clearNameValidation();
+}
+
+function resetFormForNew(){
+  productForm.reset();
+  document.getElementById('productId').value='';
+  existingImagePreview.style.display='none';
+  newImagePreview.style.display='none';
+  modalTitle.textContent='New Product';
+  clearNameValidation();
+  categorySearch.value='';
+  unitSearch.value='';
+  categoryIdHidden.value='';
+  unitIdHidden.value='';
+  clearCategorySearch.style.display = 'none';
+  clearUnitSearch.style.display = 'none';
+  hideAllSuggestions();
+}
+
+document.getElementById('btn-new').addEventListener('click', ()=>{
+  resetFormForNew();
+  productModal.show();
+});
+
+/* ------------------ DELETE ------------------ */
+function confirmDelete(id){
+  deletingId = id;
+  confirmDeleteModal.show();
+}
+
+document.getElementById('confirmDeleteBtn').addEventListener('click', async ()=>{
+  if(!deletingId) return;
+  try{
+    const res = await fetch(`${PRODUCTS_ENDPOINT}/${deletingId}`, { method:'DELETE' });
+    if(!res.ok) throw new Error('Failed to delete');
+    showAlert('Product deleted','success');
+    fetchProducts();
+    confirmDeleteModal.hide();
+  }catch(err){
+    showAlert('Error: '+err.message,'danger');
+  }
+});
+
+/* ------------------ IMAGE PREVIEW HANDLING ------------------ */
+document.getElementById('productModal').addEventListener('hidden.bs.modal', ()=>{
+  productForm.reset();
+  resetFormFilePreviews();
+  hideAllSuggestions();
+});
+
+function resetFormFilePreviews(){
+  productImageInput.value='';
+  newImagePreview.src='';
+  newImagePreview.style.display='none';
+  existingImagePreview.src='';
+  existingImagePreview.style.display='none';
+}
+
+/* ------------------ NAME UNIQUE VALIDATION ------------------ */
+function getCurrentEditingId(){
+  const v = document.getElementById('productId').value;
+  return v? String(v): null;
+}
+
+function validateNameUnique(){
+  const nameVal = (nameInput.value||'').trim().toLowerCase();
+  const currentId = getCurrentEditingId();
+  if(!nameVal){
+    clearNameValidation();
+    return;
+  }
+  const conflict = productsData.find(p=>p.name && p.name.trim().toLowerCase()===nameVal && String(p.id)!==currentId);
+  if(conflict){
+    isNameValid=false;
+    nameInput.classList.add('is-invalid');
+    nameFeedback.style.display='block';
+    nameFeedback.textContent='Product name already exists.';
+  }
+  else{
+    clearNameValidation();
+    isNameValid=true;
+  }
+}
+
+function clearNameValidation(){
+  isNameValid=true;
+  nameInput.classList.remove('is-invalid');
+  nameFeedback.style.display='none';
+  nameFeedback.textContent='';
+}
+
+nameInput.addEventListener('input', ()=>{ validateNameUnique(); });
+document.getElementById('productId').addEventListener('change', ()=>{ validateNameUnique(); });
+
+/* ------------------ SIDEBAR TOGGLE ------------------ */
+const sidebarEl = document.getElementById('sidebar');
+const overlayEl = document.getElementById('sidebar-overlay');
+
+function updateToggleVisibility(){
+  const quickOpen = quickAddPanel.style.maxHeight && quickAddPanel.style.maxHeight!=='0px';
+  const isHidden = sidebarEl.classList.contains('hidden');
+
+  if(isHidden || window.innerWidth < 992){
+    if(quickOpen){
+      sidebarToggle.style.display = 'none';
+    } else {
+      sidebarToggle.style.display = 'inline-flex';
+    }
+  } else {
+    sidebarToggle.style.display = 'none';
+  }
+  sidebarToggle.setAttribute('aria-expanded', String(!sidebarEl.classList.contains('hidden')));
+}
+
+if(window.innerWidth < 992) sidebarEl.classList.add('hidden');
+updateToggleVisibility();
+
+sidebarToggle.addEventListener('click', ()=>{
+  const nowHidden = sidebarEl.classList.contains('hidden');
+  if(nowHidden){
+    sidebarEl.classList.remove('hidden');
+    sidebarEl.classList.add('show');
+    overlayEl.style.display = 'block';
+    setTimeout(()=> overlayEl.style.opacity = '1', 10);
+  } else {
+    sidebarEl.classList.add('hidden');
+    sidebarEl.classList.remove('show');
+    overlayEl.style.opacity = '0';
+    setTimeout(()=> overlayEl.style.display = 'none', 250);
+  }
+  updateToggleVisibility();
+});
+
+overlayEl.addEventListener('click', ()=>{
+  sidebarEl.classList.add('hidden');
+  sidebarEl.classList.remove('show');
+  overlayEl.style.opacity = '0';
+  setTimeout(()=> overlayEl.style.display = 'none', 250);
+  updateToggleVisibility();
+});
+
+sidebarEl.addEventListener('click', (ev)=>{
+  if(window.innerWidth < 992){
+    const target = ev.target.closest('a.nav-link');
+    if(target){
+      sidebarEl.classList.add('hidden');
+      sidebarEl.classList.remove('show');
+      overlayEl.style.opacity = '0';
+      setTimeout(()=> overlayEl.style.display = 'none', 250);
+      updateToggleVisibility();
+    }
+  }
+});
+
+window.addEventListener('resize', ()=>{
+  if(window.innerWidth >= 992){
+    overlayEl.style.display = 'none';
+    overlayEl.style.opacity = '0';
+    if(!sidebarEl.classList.contains('hidden')) sidebarEl.classList.add('show');
+  } else {
+    if(!sidebarEl.classList.contains('hidden')){
+      overlayEl.style.display = 'block';
+      setTimeout(()=> overlayEl.style.opacity = '1', 10);
+    }
+  }
+  updateToggleVisibility();
+});
+
+/* ------------------ INITIAL LOAD ------------------ */
+fetchProducts();
+setupSuggestionsKeyboardNavigation();
+setupFormKeyboardNavigation();
+
+/* Refresh button */
+if(btnRefresh){
+  btnRefresh.addEventListener('click', ()=>{
+    fetchProducts();
+    showAlert('Refreshed', 'success', 1200);
+  });
+}
+</script>
+</body>
+</html>

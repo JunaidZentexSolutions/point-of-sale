@@ -1,0 +1,3400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>POS — Sales Orders</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        body { background:#f5f6fa; font-family:"Segoe UI",sans-serif; overflow-x:hidden; margin:0; }
+        #sidebar { position: fixed; top: 0; left: 0; width: 240px; height: 100vh; background: #0d6efd; color: #fff; z-index: 1040; display: flex; flex-direction: column; transform: translateX(0); transition: transform .35s ease; overflow: hidden; }
+        #sidebar .sidebar-header { padding: 1rem; font-weight: bold; text-align: center; border-bottom: 1px solid rgba(255,255,255,.2); flex-shrink: 0; }
+        #sidebar .nav-wrapper { flex: 1; overflow-y: auto; padding: .5rem 0; }
+        #sidebar .nav-link { color: #fff; padding: 12px 20px; display: flex; align-items: center; font-size: .95rem; font-weight: 500; white-space: nowrap; }
+        #sidebar .nav-link:hover, #sidebar .nav-link.active { background: rgba(255,255,255,.2); }
+        @media (max-width: 992px) { #sidebar { transform: translateX(-100%); } #sidebar.show { transform: translateX(0); } }
+        #sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 1040; }
+        #sidebar.show ~ #sidebar-overlay { display: block; }
+        #main-content { margin-left: 240px; transition: margin-left .35s ease; }
+        @media (max-width: 992px) { #main-content { margin-left: 0; } }
+        .navbar { background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.1); position:sticky; top:0; z-index:1030; flex-wrap:wrap; }
+        #top-actions { display:flex; align-items:center; gap:8px; margin-left:auto; }
+        #sidebarToggle { display:none; }
+        @media(max-width:992px){ #sidebarToggle { display:inline-flex !important; order:1; margin-left:5px; } }
+        .card { border:none; border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,.08); }
+        .card h4 { font-family:"Segoe UI",sans-serif; font-weight:600; font-size:1.125rem; color:#0d3a66; }
+        .table thead th { background:#dbe9ff; font-weight:600; font-family:"Segoe UI",sans-serif; font-size:0.9rem; color:#0d3a66; }
+        .table-hover tbody tr:hover { background-color:#e6f0ff; transition: background-color .2s; }
+        .btn-primary, .btn-danger, .btn-outline-primary { border-radius:8px; font-weight:500; font-size:0.875rem; display:flex; align-items:center; justify-content:center; gap:4px; padding:0.375rem 0.75rem; }
+        .form-control, .form-select { border-radius:8px; font-size:0.875rem; }
+        .modal-content { border-radius:14px; width: 80%; box-shadow:0 6px 20px rgba(0,0,0,.15); font-family:"Segoe UI",sans-serif; margin-left: 130px; }
+        .modal-header { background:#f8f9fb; border-bottom:1px solid #e5e5e5; font-weight:600; font-size:1rem; }
+        .alert { border-radius:8px; font-size:0.875rem; animation:pop .3s ease; }
+        @keyframes pop { from {transform:scale(.95); opacity:0;} to {transform:scale(1); opacity:1;} }
+        .btn-action { transition: transform .2s; }
+        .btn-action:hover { transform:scale(1.1); }
+        .pagination { justify-content:flex-end; }
+        #sidebar .nav-link.active { background: rgba(255,255,255,.3); box-shadow: 0 2px 8px rgba(0,0,0,0.2); font-weight: 600; position: relative; }
+        #sidebar .nav-link.active::before { content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 4px; height: 60%; background: white; border-radius: 0 2px 2px 0; }
+        #btn-refresh, #btn-new { background:#fff; color:#0d6efd; border:1px solid #0d6efd; display:flex; align-items:center; gap:4px; font-weight:500; padding:0.375rem 0.75rem; border-radius:8px; }
+        #btn-refresh:hover, #btn-new:hover { background:#0d6efd; color:#fff; }
+        .search-select{ position:relative; }
+        .search-select input{ width:100%; padding:.45rem .5rem; border-radius:6px; border:1px solid #d1d5db; font-size:0.875rem; }
+        .search-options{ position:absolute; left:0; right:0; max-height:220px; overflow:auto; background:#fff; border:1px solid #e6e9ee; border-radius:6px; margin-top:6px; z-index:50; display:none; box-shadow:0 4px 12px rgba(0,0,0,.1); }
+        .search-options .opt{ padding:.45rem .6rem; cursor:pointer; font-size:0.875rem; border-bottom:1px solid #f1f5f9; }
+        .search-options .opt:hover{ background:#f1f5f9; }
+        .search-options .opt.active{ background:#e6f0ff; color:#0d6efd; }
+        .input-sm{ font-size:.875rem; padding:.375rem .5rem; }
+        .hidden{ display:none; }
+        #overlayLoader{ position:fixed; inset:0; background:rgba(255,255,255,0.65); display:none; align-items:center; justify-content:center; z-index:9999; }
+        #error-message { color:red; font-size:0.85rem; margin-top:5px; display:none; }
+        .company-header { text-align: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid #0d6efd; }
+        .company-name { font-size: 24px; font-weight: bold; color: #0d3a66; margin-bottom: 5px; }
+        .company-details { font-size: 14px; color: #666; line-height: 1.4; }
+        .company-details span { display: inline-block; margin: 0 10px; }
+        .auto-calc-highlight { background-color: #e8f4fd !important; transition: background-color 0.3s ease; }
+        .grand-total-highlight { background-color: #f0f8ff !important; color: #0d6efd !important; font-weight: bold !important; border: 2px solid #0d6efd !important; }
+        .item-total-changed { background-color: #fff3cd !important; transition: background-color 0.3s ease; }
+        .total-field { font-weight: 600; background-color: #f8f9fa; }
+        .calculated-field { background-color: #e8f4fd; font-weight: bold; }
+        .payment-section { background: #f8f9fa; border-radius: 8px; padding: 15px; margin-top: 20px; }
+        .payment-info { font-size: 0.9rem; color: #6c757d; }
+        .payment-status-badge { padding: 5px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
+        .status-pending { background: #ffc107; color: #000; }
+        .status-partial { background: #fd7e14; color: #fff; }
+        .status-paid { background: #198754; color: #fff; }
+        .auto-calc-status { font-size: 0.8rem; color: #198754; font-style: italic; }
+        .return-item { background-color: #fff8e1 !important; border-left: 4px solid #ffc107 !important; }
+        .delete-confirmation-modal .modal-body { padding: 25px; }
+        .delete-confirmation-modal .warning-icon { font-size: 48px; color: #dc3545; margin-bottom: 15px; }
+        .delete-confirmation-modal .order-details { background: #f8f9fa; padding: 15px; border-radius: 8px; margin: 15px 0; }
+        .delete-confirmation-modal .order-items-list { max-height: 200px; overflow-y: auto; margin: 10px 0; padding: 10px; border: 1px solid #dee2e6; border-radius: 6px; }
+        
+        /* PRICE UPDATE STYLES */
+        .price-update-notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            background: #198754;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            display: none;
+            align-items: center;
+            gap: 10px;
+        }
+        .price-warning {
+            background-color: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+        .price-changed-indicator {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            margin-left: 5px;
+        }
+        .price-update-modal .modal-dialog {
+            max-width: 500px;
+        }
+        .price-changed-badge {
+            background-color: #ffc107;
+            color: #000;
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 10px;
+            margin-left: 5px;
+        }
+        
+        /* LAST PRICE TOGGLE BUTTON STYLES */
+        #lastPriceToggleBtn {
+            background: #198754;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+            width: 100%;
+        }
+        
+        #lastPriceToggleBtn:hover {
+            background: #157347;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        #lastPriceToggleBtn.active {
+            background: #dc3545;
+        }
+        
+        #lastPriceToggleBtn.active i {
+            transform: rotate(180deg);
+        }
+        
+        #lastPriceToggleBtn i {
+            font-size: 12px;
+            transition: transform 0.2s ease;
+        }
+        
+        #lastPriceToggleBtn .toggle-text {
+            margin-left: 4px;
+        }
+        
+        .last-price-loader {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 5px;
+            vertical-align: middle;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .last-price-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-left: 10px;
+            font-size: 12px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            background: #e9ecef;
+        }
+        
+        .last-price-status.active {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .last-price-status.inactive {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        /* PAID AMOUNT UPDATE STYLES */
+        .paid-amount-cell {
+            position: relative;
+        }
+        .paid-input {
+            width: 100px !important;
+            border: 1px solid #ced4da;
+            transition: all 0.3s;
+            padding: 4px 8px;
+            font-size: 14px;
+        }
+        .paid-input:focus {
+            border-color: #0d6efd;
+            box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+        }
+        .paid-update-notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            background: #198754;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            display: none;
+            align-items: center;
+            gap: 10px;
+            animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .paid-update-highlight {
+            background-color: #d4edda !important;
+            border: 2px solid #198754 !important;
+            animation: highlightPaid 1s ease;
+        }
+        @keyframes highlightPaid {
+            0% { background-color: #d4edda; }
+            50% { background-color: #c3e6cb; }
+            100% { background-color: #d4edda; }
+        }
+        
+        /* =========================================== */
+        /* THERMAL INVOICE PRINT STYLES - OPTIMIZED */
+        /* =========================================== */
+        
+        /* Invoice Modal */
+        .invoice-modal .modal-dialog {
+            max-width: 900px;
+        }
+        
+        /* Invoice Box Container */
+        .invoice-box {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 6px 20px rgba(2,6,23,0.06);
+        }
+        
+        /* Company Header for Invoice */
+        .company-header-new {
+            display: flex !important;
+            justify-content: space-between !important;
+            align-items: center !important;
+            margin-bottom: 15px !important;
+            border-bottom: 2px solid #000 !important;
+            padding-bottom: 10px !important;
+            flex-wrap: wrap;
+        }
+        
+        .company-logo-left {
+            width: 80px !important;
+            height: 80px !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        
+        .company-logo-left img {
+            max-width: 80px !important;
+            max-height: 80px !important;
+            width: 80px !important;
+            height: 80px !important;
+            object-fit: contain !important;
+            display: block !important;
+        }
+        
+        .company-details-right {
+            text-align: right;
+            flex: 1;
+            padding-left: 10px;
+        }
+        
+        .company-details-right h4 {
+            margin: 0 0 5px 0;
+            font-size: 20px;
+            font-weight: 700;
+            color: #0d3a66;
+        }
+        
+        .company-contact-info {
+            font-size: 12px;
+            color: #333;
+            line-height: 1.4;
+        }
+        
+        .company-contact-info div {
+            margin-bottom: 2px;
+        }
+        
+        /* Invoice Meta */
+        .invoice-meta {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 13px;
+        }
+        
+        .invoice-meta .left div {
+            margin-bottom: 3px;
+        }
+        
+        /* Customer address section in invoice */
+        .invoice-customer-address {
+            margin-top: 5px;
+            padding: 5px;
+            background: #f8f9fa;
+            border-radius: 4px;
+            border: 1px solid #e5e7eb;
+            font-size: 12px;
+        }
+        
+        /* Invoice Summary */
+        .invoice-summary {
+            margin-top: 8px;
+            padding: 6px;
+            background: #f8f9fa;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        
+        .invoice-summary .summary-item {
+            margin-right: 15px;
+            display: inline-block;
+        }
+        
+        /* Invoice Totals Layout - FIXED */
+        .invoice-totals-container {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            gap: 15px;
+        }
+        
+        .invoice-totals-left {
+            width: 50%;
+        }
+        
+        .invoice-totals-right {
+            width: 50%;
+        }
+        
+        .invoice-totals-right div {
+            text-align: left;
+        }
+        
+        .invoice-totals-right hr {
+            margin: 4px 0;
+            border-top: 1px dashed #e5e7eb;
+        }
+        
+        .invoice-totals-right .grand-total {
+            font-size: 16px;
+            font-weight: 700;
+            color: #0d3a66;
+        }
+        
+        /* Payment details styling */
+        .invoice-payment-details {
+            margin-top: 8px;
+            padding-top: 5px;
+            border-top: 1px solid #e5e7eb;
+            font-size: 12px;
+            text-align: left;
+        }
+        
+        /* Thank You Message */
+        .thank-you-message {
+            text-align: center;
+            margin-top: 15px;
+            padding-top: 8px;
+            border-top: 1px solid #e5e7eb;
+            font-size: 13px;
+            color: #333;
+        }
+        
+        /* Generate Invoice Button */
+        .btn-info {
+            background: #0dcaf0;
+            border-color: #0dcaf0;
+            color: white;
+        }
+        
+        .btn-info:hover {
+            background: #0ba5c7;
+            border-color: #0ba5c7;
+        }
+        
+        /* KEYBOARD NAVIGATION STYLES */
+        .focused-field {
+            border-color: #0d6efd !important;
+            box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25) !important;
+            background-color: #fff !important;
+            position: relative;
+        }
+        
+        .focused-field::after {
+            content: "✓";
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: #0d6efd;
+            color: white;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+        
+        .keyboard-hint {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(13, 110, 253, 0.9);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 12px;
+            z-index: 9999;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            display: none;
+        }
+        
+        .keyboard-hint kbd {
+            background: rgba(255,255,255,0.2);
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin: 0 2px;
+            font-family: monospace;
+        }
+        
+        /* =========================================== */
+        /* FIXED PRINT STYLES - ALL COLUMNS VISIBLE */
+        /* =========================================== */
+        
+        @media print {
+            /* Hide everything by default */
+            body * {
+                visibility: hidden !important;
+            }
+            
+            /* Show only the invoice clone */
+            #printInvoiceClone, #printInvoiceClone * {
+                visibility: visible !important;
+            }
+            
+            /* Invoice clone styling */
+            #printInvoiceClone {
+                position: absolute !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 80mm !important;
+                max-width: 80mm !important;
+                margin: 0 auto !important;
+                padding: 2mm !important;
+                background: white !important;
+                font-family: Arial, sans-serif !important;
+                font-size: 10px !important;
+                line-height: 1.2 !important;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            
+            /* Table - FULL WIDTH with all columns */
+            #printInvoiceClone table {
+                width: 100% !important;
+                table-layout: fixed !important;
+                border-collapse: collapse !important;
+                margin: 5px 0 !important;
+            }
+            
+            /* Table borders - ALL columns */
+            #printInvoiceClone th,
+            #printInvoiceClone td {
+                border: 1px solid #000 !important;
+                padding: 4px 2px !important;
+                font-size: 9px !important;
+                vertical-align: middle !important;
+            }
+            
+            /* Header styling */
+            #printInvoiceClone th {
+                background: #f0f0f0 !important;
+                font-weight: bold !important;
+                text-align: center !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            
+            /* Column width distribution - ALL 6 COLUMNS */
+            #printInvoiceClone th:nth-child(1),
+            #printInvoiceClone td:nth-child(1) {
+                width: 8% !important;
+                text-align: center !important;
+            }
+            
+            #printInvoiceClone th:nth-child(2),
+            #printInvoiceClone td:nth-child(2) {
+                width: 32% !important;
+                text-align: left !important;
+                word-wrap: break-word !important;
+            }
+            
+            #printInvoiceClone th:nth-child(3),
+            #printInvoiceClone td:nth-child(3) {
+                width: 25% !important;
+                text-align: left !important;
+                word-wrap: break-word !important;
+            }
+            
+            #printInvoiceClone th:nth-child(4),
+            #printInvoiceClone td:nth-child(4) {
+                width: 10% !important;
+                text-align: center !important;
+            }
+            
+            #printInvoiceClone th:nth-child(5),
+            #printInvoiceClone td:nth-child(5) {
+                width: 12% !important;
+                text-align: right !important;
+            }
+            
+            #printInvoiceClone th:nth-child(6),
+            #printInvoiceClone td:nth-child(6) {
+                width: 13% !important;
+                text-align: right !important;
+            }
+            
+            /* Company header */
+            #printInvoiceClone .company-header-new {
+                display: flex !important;
+                justify-content: space-between !important;
+                align-items: center !important;
+                margin-bottom: 10px !important;
+                border-bottom: 2px solid #000 !important;
+                padding-bottom: 5px !important;
+            }
+            
+            #printInvoiceClone .company-logo-left {
+                width: 50px !important;
+                height: 50px !important;
+            }
+            
+            #printInvoiceClone .company-logo-left img {
+                max-width: 50px !important;
+                max-height: 50px !important;
+            }
+            
+            #printInvoiceClone .company-details-right {
+                text-align: right !important;
+            }
+            
+            #printInvoiceClone .company-details-right h4 {
+                font-size: 14px !important;
+                margin: 0 0 3px 0 !important;
+                font-weight: bold !important;
+            }
+            
+            #printInvoiceClone .company-contact-info {
+                font-size: 9px !important;
+                line-height: 1.2 !important;
+            }
+            
+            /* Invoice meta */
+            #printInvoiceClone .invoice-meta {
+                margin-bottom: 8px !important;
+                font-size: 10px !important;
+            }
+            
+            #printInvoiceClone .invoice-meta div {
+                margin-bottom: 2px !important;
+            }
+            
+            /* Invoice summary */
+            #printInvoiceClone .invoice-summary {
+                margin: 5px 0 !important;
+                padding: 3px !important;
+                background: transparent !important;
+                border: 1px solid #000 !important;
+                font-size: 9px !important;
+            }
+            
+            /* Totals container */
+            #printInvoiceClone .invoice-totals-container {
+                display: flex !important;
+                justify-content: space-between !important;
+                margin-top: 5px !important;
+                gap: 10px !important;
+                border-top: 1px solid #000 !important;
+                padding-top: 3px !important;
+            }
+            
+            #printInvoiceClone .invoice-totals-left {
+                width: 50% !important;
+            }
+            
+            #printInvoiceClone .invoice-totals-right {
+                width: 50% !important;
+            }
+            
+            #printInvoiceClone .invoice-totals-right div {
+                text-align: left !important;
+            }
+            
+            #printInvoiceClone .grand-total {
+                font-weight: bold !important;
+            }
+            
+            /* Payment details */
+            #printInvoiceClone .invoice-payment-details {
+                margin-top: 3px !important;
+                padding-top: 2px !important;
+                border-top: 1px solid #000 !important;
+                font-size: 9px !important;
+                text-align: left !important;
+            }
+            
+            /* Thank you message */
+            #printInvoiceClone .thank-you-message {
+                text-align: center !important;
+                margin-top: 5px !important;
+                padding-top: 3px !important;
+                border-top: 1px solid #000 !important;
+                font-size: 10px !important;
+                font-weight: bold !important;
+            }
+            
+            /* Hide all no-print elements */
+            .no-print, button, .btn {
+                display: none !important;
+            }
+            
+            /* Page setup */
+            @page {
+                size: 80mm auto;
+                margin: 0mm;
+            }
+        }
+
+        /* Regular table styling - ALL COLUMNS VISIBLE */
+        .print-table {
+            width: 100% !important;
+            table-layout: fixed !important;
+            border-collapse: collapse !important;
+        }
+        
+        .print-table th,
+        .print-table td {
+            border: 1px solid #000 !important;
+            padding: 6px 4px !important;
+            vertical-align: middle !important;
+        }
+        
+        .print-table th {
+            background: #f0f0f0 !important;
+            font-weight: bold !important;
+            text-align: center !important;
+        }
+        
+        /* Column widths - ALL 6 COLUMNS */
+        .print-table th:nth-child(1),
+        .print-table td:nth-child(1) {
+            width: 8% !important;
+            text-align: center !important;
+        }
+        
+        .print-table th:nth-child(2),
+        .print-table td:nth-child(2) {
+            width: 32% !important;
+            text-align: left !important;
+        }
+        
+        .print-table th:nth-child(3),
+        .print-table td:nth-child(3) {
+            width: 25% !important;
+            text-align: left !important;
+        }
+        
+        .print-table th:nth-child(4),
+        .print-table td:nth-child(4) {
+            width: 10% !important;
+            text-align: center !important;
+        }
+        
+        .print-table th:nth-child(5),
+        .print-table td:nth-child(5) {
+            width: 12% !important;
+            text-align: right !important;
+        }
+        
+        .print-table th:nth-child(6),
+        .print-table td:nth-child(6) {
+            width: 13% !important;
+            text-align: right !important;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div id="sidebar"></div>
+<div id="sidebar-overlay"></div>
+
+<!-- Price Update Notification -->
+<div id="priceUpdateNotification" class="price-update-notification">
+    <i class="bi bi-check-circle-fill"></i>
+    <span>Product price updated successfully!</span>
+</div>
+
+<!-- Paid Amount Update Notification -->
+<div id="paidUpdateNotification" class="paid-update-notification">
+    <i class="bi bi-cash-stack"></i>
+    <span id="paidNotificationText">Paid amount updated successfully!</span>
+</div>
+
+<!-- Keyboard Navigation Hint -->
+<div class="keyboard-hint" id="keyboardHint">
+    <strong>Keyboard Navigation:</strong><br>
+    <kbd>↑</kbd><kbd>↓</kbd> Move | <kbd>←</kbd><kbd>→</kbd> Switch Fields | <kbd>Tab</kbd> Next | <kbd>Shift+Tab</kbd> Previous
+</div>
+
+<!-- Main Content -->
+<div id="main-content">
+<nav class="navbar px-3 d-flex justify-content-between align-items-center">
+  <span class="navbar-brand fw-bold">Sales Orders</span>
+  <div id="top-actions">
+    <button class="btn btn-outline-primary" id="btn-new"><i class="bi bi-plus-circle"></i> New</button>
+    <button class="btn btn-outline-primary" id="btn-refresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+    <button class="btn btn-outline-primary" id="sidebarToggle"><i class="bi bi-list"></i></button>
+  </div>
+</nav>
+
+<main class="container py-4">
+  <div id="alert-placeholder"></div>
+  
+  <!-- Sales Orders Card -->
+  <div class="card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h4 class="fw-bold mb-0">Sales Orders</h4>
+      <div class="d-flex gap-2 align-items-center">
+        <input id="searchInput" class="form-control" placeholder="Search by ID or customer..." style="width:200px;"/>
+        <select id="rowsPerPage" class="form-select" style="width:100px;">
+  <option value="10" selected>10</option>
+  <option value="50">50</option>
+  <option value="100">100</option>
+  <option value="250">250</option>
+  <option value="500">500</option>
+  <option value="750">750</option>
+  <option value="1000">1000</option>
+</select>
+        <button id="refreshBtn" class="btn btn-outline-primary"><i class="bi bi-arrow-clockwise"></i></button>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-hover align-middle">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Customer</th>
+            <th>Date</th>
+            <th>Total</th>
+            <th>Discount</th>
+            <th>Tax</th>
+            <th>Grand Total</th>
+            <th>Paid</th>
+            <th>Payment Method</th>
+            <th>Remaining</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="ordersTable"></tbody>
+      </table>
+    </div>
+    <div class="d-flex justify-content-between align-items-center mt-3">
+      <div><span id="resultsInfo" class="muted"></span></div>
+      <ul class="pagination mb-0" id="pagination"></ul>
+    </div>
+  </div>
+</main>
+</div>
+
+<!-- View/Edit Order Modal -->
+<div class="modal fade" id="viewOrderModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Order Details — <span id="modalOrderIdTitle"></span> <span class="auto-calc-status ms-2"><i class="bi bi-calculator"></i> Auto Calculation Enabled</span></h5>
+        <div class="d-flex gap-2 ms-3">
+          <button id="lastPriceToggleBtn" class="btn btn-success"><i class="bi bi-toggle-off"></i><span class="toggle-text">Last Price: OFF</span></button>
+          <button id="generateInvoiceBtn" class="btn btn-info btn-sm"><i class="bi bi-printer"></i> Generate Invoice</button>
+          <button id="exportPdfBtn" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-pdf"></i> Export PDF</button>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="viewOrderContent" class="order-editor"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        <button id="saveOrderBtn" type="button" class="btn btn-success"><i class="bi bi-save"></i> Save Order</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Invoice Modal - UPDATED TOTALS LAYOUT -->
+<div class="modal fade invoice-modal" id="invoiceModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Invoice — <span id="invoiceOrderIdTitle"></span></h5>
+        <div class="d-flex gap-2 ms-3 no-print">
+          <button id="printBtn" class="btn btn-primary btn-sm"><i class="bi bi-printer me-1"></i> Print</button>
+          <button id="closeInvoiceBtn" class="btn btn-secondary btn-sm"><i class="bi bi-x"></i> Close</button>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="invoice-box" id="invoiceSection">
+          <!-- Company Header -->
+          <div class="company-header-new">
+            <div class="company-logo-left" id="companyLogoWrap">
+              <img id="companyLogo" src="" alt="Company Logo" onerror="this.style.display='none';" />
+            </div>
+            
+            <div class="company-details-right">
+              <h4 id="companyName"></h4>
+              <div class="company-contact-info" id="companyContactInfo"></div>
+            </div>
+          </div>
+
+          <div class="mb-3 invoice-meta">
+            <div class="left">
+              <div><strong>Invoice Number:</strong> <span id="invoiceNumber"></span></div>
+              <div><strong>Date:</strong> <span id="invoiceDate"></span></div>
+              <div><strong>Customer:</strong> <span id="customerName"></span></div>
+              <!-- Customer address section in invoice -->
+              <div class="invoice-customer-address" id="invoiceCustomerAddressSection" style="display:none">
+                <div class="address-line"><strong>Address:</strong> <span id="invoiceCustomerAddress"></span></div>
+                <div class="phone-line"><strong>Phone:</strong> <span id="invoiceCustomerPhone"></span></div>
+              </div>
+              <div><strong>Sales Person:</strong> <span id="salesPersonName"></span></div>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-bordered print-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Product</th>
+                  <th>Description</th>
+                  <th>Qty</th>
+                  <th>Unit Price</th>
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody id="invoiceItems"></tbody>
+            </table>
+          </div>
+
+          <!-- Invoice Summary Section -->
+          <div class="invoice-summary">
+            <div class="summary-item">
+              <strong>Total Products:</strong> <span id="totalProductCount">0</span>
+            </div>
+            <div class="summary-item">
+              <strong>Total Quantity:</strong> <span id="totalQuantity">0</span>
+            </div>
+          </div>
+
+          <!-- Invoice Totals Layout - FIXED -->
+          <div class="invoice-totals-container">
+            <div class="invoice-totals-left">
+              <!-- Payment details -->
+              <div class="invoice-payment-details" id="paidRemainingStatusBlock" style="text-align: left;">
+                <div><strong>Paid:</strong> <span id="invoicePaid">0.00</span></div>
+                <div><strong>Remaining:</strong> <span id="invoiceRemaining">0.00</span></div>
+                <div><strong>Status:</strong> <span id="invoiceStatus">pending</span></div>
+                <div><strong>Payment Method:</strong> <span id="invoicePaymentMethod">-</span></div>
+              </div>
+            </div>
+            
+            <div class="invoice-totals-right">
+              <!-- Totals on left side -->
+              <div style="text-align: left;">
+                <div>Subtotal: <span id="subtotalAmount"></span></div>
+                <div>Discount: <span id="discountAmount"></span></div>
+                <div>Tax: <span id="taxAmount"></span></div>
+                <hr style="margin: 4px 0; border-top: 1px dashed #e5e7eb;"/>
+                <div class="grand-total">Total: <span id="totalAmountInvoice"></span></div>
+                <hr style="margin: 4px 0; border-top: 1px dashed #e5e7eb;"/>
+                <div><strong>Paid:</strong> <span id="invoicePaidInline">0.00</span></div>
+                <div><strong>Remaining:</strong> <span id="invoiceRemainingInline">0.00</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Thank You Message -->
+          <div class="thank-you-message">
+            Thank YOU for your business!
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Payment Status Update Confirmation Modal -->
+<div class="modal fade" id="paymentStatusModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Update Payment Status</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p>Payment status will be updated based on the payment amount:</p>
+        <ul>
+          <li><strong>Paid Amount:</strong> <span id="modalPaidAmount">0.00</span></li>
+          <li><strong>Grand Total:</strong> <span id="modalGrandTotal">0.00</span></li>
+          <li><strong>Remaining:</strong> <span id="modalRemainingAmount">0.00</span></li>
+        </ul>
+        <p>Status will be set to: <span id="modalNewStatus" class="fw-bold"></span></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="confirmPaymentUpdate">Continue</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Order Confirmation Modal -->
+<div class="modal fade" id="deleteOrderModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered delete-confirmation-modal">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title"><i class="bi bi-exclamation-triangle-fill"></i> Confirm Delete</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body text-center">
+        <div class="warning-icon">
+          <i class="bi bi-exclamation-triangle-fill"></i>
+        </div>
+        <h5>Are you sure you want to delete this order?</h5>
+        <div class="order-details" id="deleteOrderDetails"></div>
+        <div class="alert alert-warning">
+          <i class="bi bi-info-circle"></i> This action will:
+          <ul class="text-start mt-2 mb-0">
+            <li>Delete the order from the system</li>
+            <li>Delete all items in this order</li>
+            <li>Restore stock for all products</li>
+            <li>Delete all payment records for this order</li>
+            <li><strong>This action cannot be undone!</strong></li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteBtn">Yes, Delete Order</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Price Update Modal -->
+<div class="modal fade price-update-modal" id="priceUpdateModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-warning">
+        <h5 class="modal-title"><i class="bi bi-exclamation-triangle-fill"></i> Update Product Price?</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p>You have changed the price for <strong id="priceUpdateProductName">Product Name</strong> from <span id="priceUpdateOldPrice" class="fw-bold">0.00</span> to <span id="priceUpdateNewPrice" class="fw-bold text-success">0.00</span>.</p>
+        <p class="mb-0">Do you want to update the original product price permanently?</p>
+        <div class="form-check mt-3">
+          <input class="form-check-input" type="checkbox" id="updateForFutureSales" checked>
+          <label class="form-check-label" for="updateForFutureSales">
+            Use this price for future sales
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">No, Keep Original</button>
+        <button type="button" class="btn btn-warning" id="confirmPriceUpdateBtn">Yes, Update Product</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- overlay loader -->
+<div id="overlayLoader"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.9.3/html2pdf.bundle.min.js"></script>
+<script src="assests/config.js"></script>
+
+<script>
+// ========== SALES ORDERS PAGE - UPDATED WITH FIXED INVOICE ==========
+
+const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+if (!permissions.includes("sale_order_view")) {
+    window.location.href = "unauthorized.html";
+}
+
+// Load sidebar
+fetch('sidebar.html')
+.then(response => response.text())
+.then(data => {
+    document.getElementById('sidebar').innerHTML = data;
+    setTimeout(setActiveSidebarLink, 100);
+})
+.catch(error => console.error('Sidebar load error:', error));
+
+// --- Sidebar toggle ---
+const sidebar = document.getElementById("sidebar");
+const sidebarToggle = document.getElementById("sidebarToggle");
+const sidebarOverlay = document.getElementById("sidebar-overlay");
+sidebarToggle.onclick = () => sidebar.classList.toggle("show");
+sidebarOverlay.onclick = () => sidebar.classList.remove("show");
+
+let orders = [], customers = [], products = [], company = null, users = [];
+let currentPage = 1;
+let rowsPerPage = parseInt(document.getElementById('rowsPerPage').value);
+let currentEditingOrder = null;
+let stockAdjustmentsMade = new Set();
+let paymentStatusModal = null;
+let autoCalculationEnabled = true;
+let deleteOrderModal = null;
+let orderToDelete = null;
+let priceUpdateModal = null;
+let pendingPriceUpdate = null;
+let priceChangedProducts = new Map();
+let invoiceModal = null;
+let customerDueBalance = 0;
+let selectedCustomerData = null;
+
+// ========== LAST PRICE FEATURE VARIABLES ==========
+let lastPriceEnabled = false;
+let originalPrices = new Map(); // Store original prices for each row
+
+// KEYBOARD NAVIGATION VARIABLES
+let currentFocusedElement = null;
+let allFocusableElements = [];
+let currentFocusIndex = -1;
+let isKeyboardNavigationActive = false;
+
+// Initialize modals
+document.addEventListener('DOMContentLoaded', function() {
+    paymentStatusModal = new bootstrap.Modal(document.getElementById('paymentStatusModal'));
+    deleteOrderModal = new bootstrap.Modal(document.getElementById('deleteOrderModal'));
+    priceUpdateModal = new bootstrap.Modal(document.getElementById('priceUpdateModal'));
+    invoiceModal = new bootstrap.Modal(document.getElementById('invoiceModal'));
+});
+
+/* small helpers */
+function fmt(n) {
+    return (Number(n) || 0).toFixed(2);
+}
+
+function toDateInput(v) {
+    if (!v) return '';
+    const d = new Date(v);
+    return d.toISOString().slice(0, 10);
+}
+
+function escapeHtml(s) {
+    if (s === undefined || s === null) return '';
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, "&#039;");
+}
+
+function findCustomerName(id) {
+    return customers.find(c => c.id === id)?.name || 'Unknown';
+}
+
+function findProductByNameCaseInsensitive(name) {
+    if (!name) return null;
+    return products.find(p => p.name && p.name.toLowerCase() === String(name).toLowerCase());
+}
+
+function findProductById(id) {
+    return products.find(p => p.id === id) || null;
+}
+
+function getPaymentStatusClass(status) {
+    switch(status) {
+        case 'paid': return 'status-paid';
+        case 'partial': return 'status-partial';
+        default: return 'status-pending';
+    }
+}
+
+function getPaymentStatusColor(status) {
+    switch(status) {
+        case 'paid': return '#198754';
+        case 'partial': return '#fd7e14';
+        default: return '#ffc107';
+    }
+}
+
+// Function to set active link based on current page
+function setActiveSidebarLink() {
+    const currentPage = window.location.pathname.split('/').pop();
+    const navLinks = document.querySelectorAll('#sidebar .nav-link');
+    navLinks.forEach(link => {
+        const linkHref = link.getAttribute('href');
+        if (linkHref === currentPage) {
+            link.classList.add('active');
+        } else {
+            link.classList.remove('active');
+        }
+    });
+}
+
+// === Show price update notification ===
+function showPriceUpdateNotification(productName) {
+    const notification = document.getElementById('priceUpdateNotification');
+    const text = notification.querySelector('span');
+    text.textContent = `Product "${productName}" price updated successfully!`;
+    notification.style.display = 'flex';
+    
+    setTimeout(() => {
+        notification.style.display = 'none';
+    }, 3000);
+}
+
+// === Show paid amount update notification ===
+function showPaidUpdateNotification(message) {
+    const notification = document.getElementById('paidUpdateNotification');
+    const text = document.getElementById('paidNotificationText');
+    text.textContent = message;
+    notification.style.display = 'flex';
+    
+    setTimeout(() => {
+        notification.style.display = 'none';
+    }, 3000);
+}
+
+// === Update product price in backend ===
+async function updateProductPrice(productId, newPrice, productName) {
+    try {
+        const productRes = await fetch(`${API_BASE}products/${productId}`);
+        if (!productRes.ok) throw new Error('Failed to fetch product');
+        
+        const product = await productRes.json();
+        
+        const updateData = {
+            name: product.name || '',
+            sku: product.sku || '',
+            category_id: product.category_id || 0,
+            unit_id: product.unit_id || 0,
+            purchase_price: product.purchase_price || 0,
+            selling_price: parseFloat(newPrice),
+            stock_quantity: product.stock_quantity || 0,
+            allow_return: product.allow_return || true,
+            tax_percentage: product.tax_percentage || 0,
+            is_active: product.is_active === undefined ? true : product.is_active,
+            low_stock_threshold: product.low_stock_threshold || 0
+        };
+        
+        console.log('Updating product price for ID:', productId, 'New price:', newPrice);
+        
+        const res = await fetch(`${API_BASE}products/${productId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(updateData)
+        });
+        
+        if (!res.ok) {
+            const errorText = await res.text();
+            console.error('Product update error:', errorText);
+            throw new Error(`Failed to update product: ${res.status}`);
+        }
+        
+        const updatedProduct = await res.json();
+        
+        const idx = products.findIndex(p => p.id === productId);
+        if (idx >= 0) {
+            products[idx].selling_price = parseFloat(newPrice);
+            products[idx].sale_price = parseFloat(newPrice);
+            products[idx].price = parseFloat(newPrice);
+        }
+        
+        console.log('Product price updated successfully:', updatedProduct);
+        showPriceUpdateNotification(productName);
+        return true;
+    } catch (error) {
+        console.error('Error updating product price:', error);
+        showAlert(`Failed to update price for ${productName}: ${error.message}`, 'danger');
+        return false;
+    }
+}
+
+// === Show price update confirmation ===
+function showPriceUpdateConfirmation(productId, productName, oldPrice, newPrice) {
+    pendingPriceUpdate = { productId, productName, oldPrice, newPrice };
+    priceChangedProducts.set(productId, { productId, productName, oldPrice, newPrice });
+    
+    document.getElementById('priceUpdateProductName').textContent = productName;
+    document.getElementById('priceUpdateOldPrice').textContent = fmt(oldPrice);
+    document.getElementById('priceUpdateNewPrice').textContent = fmt(newPrice);
+    
+    const confirmBtn = document.getElementById('confirmPriceUpdateBtn');
+    const newConfirmBtn = confirmBtn.cloneNode(true);
+    confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
+    
+    document.getElementById('confirmPriceUpdateBtn').addEventListener('click', async function() {
+        setLoading(true);
+        const success = await updateProductPrice(productId, newPrice, productName);
+        setLoading(false);
+        
+        if (success) {
+            priceUpdateModal.hide();
+            const row = document.querySelector(`tr[data-id="${productId}"]`);
+            if (row) {
+                const priceInput = row.querySelector('.price-input');
+                if (priceInput) {
+                    priceInput.style.borderColor = '#198754';
+                }
+            }
+        }
+    });
+    
+    priceUpdateModal.show();
+}
+
+// ========== LAST PRICE FUNCTIONS ==========
+
+// Helper function to get customer last price
+async function getCustomerLastPrice(customerId, productId) {
+    if (!customerId || !productId) {
+        return null;
+    }
+    
+    try {
+        const response = await fetch(`${API_BASE}customer-price-history/last-price/${customerId}/${productId}`);
+        
+        if (!response.ok) {
+            console.warn(`Last price fetch failed: ${response.status}`);
+            return null;
+        }
+        
+        const data = await response.json();
+        
+        if (data.found && data.last_unit_price) {
+            return {
+                price: data.last_unit_price,
+                date: data.last_purchase_date,
+                quantity: data.last_quantity
+            };
+        } else if (data.suggested_price) {
+            return {
+                price: data.suggested_price,
+                isSuggested: true
+            };
+        }
+        return null;
+        
+    } catch (error) {
+        console.error('Error fetching last price:', error);
+        return null;
+    }
+}
+
+// Function to apply last price to a single row
+async function applyLastPriceToRow(row, customerId, productId) {
+    const sellingPriceInput = row.querySelector('.price-input');
+    const rowId = row.id || 'row_' + Date.now();
+    
+    if (!sellingPriceInput) return false;
+    
+    try {
+        const lastPriceData = await getCustomerLastPrice(customerId, productId);
+        
+        if (lastPriceData && lastPriceData.price) {
+            const currentPrice = parseFloat(sellingPriceInput.value) || 0;
+            const lastPrice = parseFloat(lastPriceData.price);
+            
+            // Store original price if not already stored
+            if (!originalPrices.has(rowId)) {
+                originalPrices.set(rowId, {
+                    originalPrice: currentPrice,
+                    productId: productId,
+                    isLastPriceApplied: true,
+                    lastPrice: lastPrice
+                });
+            } else {
+                const priceInfo = originalPrices.get(rowId);
+                priceInfo.isLastPriceApplied = true;
+                priceInfo.lastPrice = lastPrice;
+                originalPrices.set(rowId, priceInfo);
+            }
+            
+            // Apply last price
+            sellingPriceInput.value = fmt(lastPrice);
+            
+            // Trigger recalculation
+            recalcRowTotal(row);
+            
+            return true;
+        }
+    } catch (error) {
+        console.error(`Error applying last price for row ${rowId}:`, error);
+    }
+    
+    return false;
+}
+
+// Function to restore original price for a row
+function restoreOriginalPriceForRow(row) {
+    const sellingPriceInput = row.querySelector('.price-input');
+    const rowId = row.id || 'row_' + Date.now();
+    
+    if (!sellingPriceInput) return false;
+    
+    const priceInfo = originalPrices.get(rowId);
+    if (priceInfo && priceInfo.isLastPriceApplied) {
+        sellingPriceInput.value = fmt(priceInfo.originalPrice);
+        priceInfo.isLastPriceApplied = false;
+        originalPrices.set(rowId, priceInfo);
+        
+        // Trigger recalculation
+        recalcRowTotal(row);
+        
+        return true;
+    }
+    
+    return false;
+}
+
+// Function to apply last prices to all rows
+async function applyLastPricesToAllRows() {
+    const customerId = parseInt(document.getElementById('editorCustomer')?.value);
+    
+    if (!customerId) {
+        console.log('No customer selected, skipping last price application');
+        showAlert('Please select a customer first', 'warning');
+        return;
+    }
+    
+    const rows = document.querySelectorAll('#itemsTbody tr');
+    let appliedCount = 0;
+    
+    for (const row of rows) {
+        const prodInput = row.querySelector('.prod-input');
+        const productName = prodInput?.value.trim();
+        const product = findProductByNameCaseInsensitive(productName);
+        
+        if (product && product.id) {
+            const success = await applyLastPriceToRow(row, customerId, product.id);
+            if (success) {
+                appliedCount++;
+            }
+        }
+    }
+    
+    console.log(`Applied last prices to ${appliedCount} rows`);
+    if (appliedCount > 0) {
+        showAlert(`Applied last purchase prices to ${appliedCount} products`, 'success');
+    }
+}
+
+// Function to restore original prices for all rows
+function restoreOriginalPricesForAllRows() {
+    const rows = document.querySelectorAll('#itemsTbody tr');
+    let restoredCount = 0;
+    
+    for (const row of rows) {
+        const success = restoreOriginalPriceForRow(row);
+        if (success) {
+            restoredCount++;
+        }
+    }
+    
+    console.log(`Restored original prices for ${restoredCount} rows`);
+    if (restoredCount > 0) {
+        showAlert(`Restored original prices for ${restoredCount} products`, 'info');
+    }
+}
+
+// Toggle last price feature
+async function toggleLastPrice() {
+    const toggleBtn = document.getElementById('lastPriceToggleBtn');
+    
+    if (lastPriceEnabled) {
+        // Turn OFF - restore original prices
+        toggleBtn.innerHTML = '<i class="bi bi-toggle-off"></i><span class="toggle-text">Last Price: OFF</span>';
+        toggleBtn.classList.remove('active');
+        
+        restoreOriginalPricesForAllRows();
+        lastPriceEnabled = false;
+        showAlert('Last price feature turned OFF - Restored original prices', 'info');
+    } else {
+        // Turn ON - apply last prices
+        const customerId = parseInt(document.getElementById('editorCustomer')?.value);
+        
+        if (!customerId) {
+            showAlert('Please select a customer first to use last price feature', 'warning');
+            return;
+        }
+        
+        toggleBtn.innerHTML = '<i class="bi bi-toggle-on"></i><span class="toggle-text">Last Price: ON</span>';
+        toggleBtn.classList.add('active');
+        
+        await applyLastPricesToAllRows();
+        lastPriceEnabled = true;
+        showAlert('Last price feature turned ON - Applied last purchase prices', 'success');
+    }
+}
+
+// ================================================
+
+// === KEYBOARD NAVIGATION FUNCTIONS ===
+function initializeKeyboardNavigation() {
+    console.log('Initializing keyboard navigation...');
+    
+    // Get all focusable elements in the order modal
+    const modalContent = document.getElementById('viewOrderContent');
+    if (!modalContent) return;
+    
+    allFocusableElements = Array.from(modalContent.querySelectorAll(
+        'input:not([disabled]):not([readonly]), ' +
+        'select:not([disabled]), ' +
+        'button:not([disabled]), ' +
+        'textarea:not([disabled]):not([readonly]), ' +
+        '[tabindex]:not([tabindex="-1"])'
+    ));
+    
+    console.log('Found', allFocusableElements.length, 'focusable elements');
+    
+    // Add focus and blur event listeners
+    allFocusableElements.forEach((el, index) => {
+        el.addEventListener('focus', function() {
+            setCurrentFocus(index);
+        });
+        
+        el.addEventListener('blur', function() {
+            if (currentFocusedElement === this) {
+                this.classList.remove('focused-field');
+            }
+        });
+    });
+    
+    // Set initial focus
+    if (allFocusableElements.length > 0) {
+        setCurrentFocus(0);
+    }
+    
+    // Show keyboard hint
+    document.getElementById('keyboardHint').style.display = 'block';
+    isKeyboardNavigationActive = true;
+}
+
+function setCurrentFocus(index) {
+    if (allFocusableElements.length === 0) return;
+    
+    // Validate index
+    if (index < 0) index = allFocusableElements.length - 1;
+    if (index >= allFocusableElements.length) index = 0;
+    
+    // Remove previous focus style
+    if (currentFocusedElement) {
+        currentFocusedElement.classList.remove('focused-field');
+    }
+    
+    // Set new focus
+    currentFocusIndex = index;
+    currentFocusedElement = allFocusableElements[index];
+    
+    // Apply focus style
+    currentFocusedElement.classList.add('focused-field');
+    currentFocusedElement.focus();
+    
+    // Scroll into view if needed
+    currentFocusedElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    
+    console.log('Focused element:', currentFocusedElement, 'Index:', index);
+}
+
+function moveFocusUp() {
+    if (!isKeyboardNavigationActive || allFocusableElements.length === 0) return;
+    
+    // Find the closest element above current position
+    const currentRect = currentFocusedElement.getBoundingClientRect();
+    const currentCenterX = currentRect.left + (currentRect.width / 2);
+    
+    let bestCandidate = null;
+    let minDistance = Infinity;
+    
+    allFocusableElements.forEach((el, index) => {
+        if (index === currentFocusIndex) return;
+        
+        const rect = el.getBoundingClientRect();
+        const elCenterX = rect.left + (rect.width / 2);
+        const distanceX = Math.abs(elCenterX - currentCenterX);
+        
+        // Element should be above current
+        if (rect.top < currentRect.top - 10) {
+            const distance = Math.sqrt(
+                Math.pow(elCenterX - currentCenterX, 2) + 
+                Math.pow(rect.top - currentRect.top, 2)
+            );
+            
+            if (distance < minDistance && distanceX < currentRect.width * 2) {
+                minDistance = distance;
+                bestCandidate = index;
+            }
+        }
+    });
+    
+    if (bestCandidate !== null) {
+        setCurrentFocus(bestCandidate);
+    } else {
+        // If no element found above, go to previous in array
+        setCurrentFocus(currentFocusIndex - 1);
+    }
+}
+
+function moveFocusDown() {
+    if (!isKeyboardNavigationActive || allFocusableElements.length === 0) return;
+    
+    // Find the closest element below current position
+    const currentRect = currentFocusedElement.getBoundingClientRect();
+    const currentCenterX = currentRect.left + (currentRect.width / 2);
+    
+    let bestCandidate = null;
+    let minDistance = Infinity;
+    
+    allFocusableElements.forEach((el, index) => {
+        if (index === currentFocusIndex) return;
+        
+        const rect = el.getBoundingClientRect();
+        const elCenterX = rect.left + (rect.width / 2);
+        const distanceX = Math.abs(elCenterX - currentCenterX);
+        
+        // Element should be below current
+        if (rect.top > currentRect.top + 10) {
+            const distance = Math.sqrt(
+                Math.pow(elCenterX - currentCenterX, 2) + 
+                Math.pow(rect.top - currentRect.top, 2)
+            );
+            
+            if (distance < minDistance && distanceX < currentRect.width * 2) {
+                minDistance = distance;
+                bestCandidate = index;
+            }
+        }
+    });
+    
+    if (bestCandidate !== null) {
+        setCurrentFocus(bestCandidate);
+    } else {
+        // If no element found below, go to next in array
+        setCurrentFocus(currentFocusIndex + 1);
+    }
+}
+
+function moveFocusLeft() {
+    if (!isKeyboardNavigationActive || allFocusableElements.length === 0) return;
+    
+    // Find the closest element to the left
+    const currentRect = currentFocusedElement.getBoundingClientRect();
+    const currentCenterY = currentRect.top + (currentRect.height / 2);
+    
+    let bestCandidate = null;
+    let minDistance = Infinity;
+    
+    allFocusableElements.forEach((el, index) => {
+        if (index === currentFocusIndex) return;
+        
+        const rect = el.getBoundingClientRect();
+        const elCenterY = rect.top + (rect.height / 2);
+        const distanceY = Math.abs(elCenterY - currentCenterY);
+        
+        // Element should be to the left
+        if (rect.left < currentRect.left - 10) {
+            const distance = Math.sqrt(
+                Math.pow(rect.left - currentRect.left, 2) + 
+                Math.pow(elCenterY - currentCenterY, 2)
+            );
+            
+            if (distance < minDistance && distanceY < currentRect.height * 2) {
+                minDistance = distance;
+                bestCandidate = index;
+            }
+        }
+    });
+    
+    if (bestCandidate !== null) {
+        setCurrentFocus(bestCandidate);
+    } else {
+        // If no element found to left, go to previous in array
+        setCurrentFocus(currentFocusIndex - 1);
+    }
+}
+
+function moveFocusRight() {
+    if (!isKeyboardNavigationActive || allFocusableElements.length === 0) return;
+    
+    // Find the closest element to the right
+    const currentRect = currentFocusedElement.getBoundingClientRect();
+    const currentCenterY = currentRect.top + (currentRect.height / 2);
+    
+    let bestCandidate = null;
+    let minDistance = Infinity;
+    
+    allFocusableElements.forEach((el, index) => {
+        if (index === currentFocusIndex) return;
+        
+        const rect = el.getBoundingClientRect();
+        const elCenterY = rect.top + (rect.height / 2);
+        const distanceY = Math.abs(elCenterY - currentCenterY);
+        
+        // Element should be to the right
+        if (rect.left > currentRect.left + 10) {
+            const distance = Math.sqrt(
+                Math.pow(rect.left - currentRect.left, 2) + 
+                Math.pow(elCenterY - currentCenterY, 2)
+            );
+            
+            if (distance < minDistance && distanceY < currentRect.height * 2) {
+                minDistance = distance;
+                bestCandidate = index;
+            }
+        }
+    });
+    
+    if (bestCandidate !== null) {
+        setCurrentFocus(bestCandidate);
+    } else {
+        // If no element found to right, go to next in array
+        setCurrentFocus(currentFocusIndex + 1);
+    }
+}
+
+function handleKeyboardNavigation(e) {
+    // Only handle if modal is open and keyboard navigation is active
+    const modal = document.getElementById('viewOrderModal');
+    if (!modal || !modal.classList.contains('show') || !isKeyboardNavigationActive) return;
+    
+    // Don't interfere with text input
+    const tagName = e.target.tagName.toLowerCase();
+    if (tagName === 'input' || tagName === 'textarea') {
+        if (e.target.type === 'text' || e.target.type === 'number' || e.target.type === 'date') {
+            return; // Allow normal typing in text inputs
+        }
+    }
+    
+    switch(e.key) {
+        case 'ArrowUp':
+            e.preventDefault();
+            moveFocusUp();
+            break;
+            
+        case 'ArrowDown':
+            e.preventDefault();
+            moveFocusDown();
+            break;
+            
+        case 'ArrowLeft':
+            e.preventDefault();
+            moveFocusLeft();
+            break;
+            
+        case 'ArrowRight':
+            e.preventDefault();
+            moveFocusRight();
+            break;
+            
+        case 'Tab':
+            // Let default Tab behavior work, but update our tracking
+            setTimeout(() => {
+                const activeElement = document.activeElement;
+                const index = allFocusableElements.indexOf(activeElement);
+                if (index !== -1) {
+                    setCurrentFocus(index);
+                }
+            }, 10);
+            break;
+            
+        case 'Escape':
+            // Remove focus style but keep actual focus
+            if (currentFocusedElement) {
+                currentFocusedElement.classList.remove('focused-field');
+            }
+            break;
+            
+        case 'Enter':
+            // If focused on a button, click it
+            if (currentFocusedElement && currentFocusedElement.tagName === 'BUTTON') {
+                e.preventDefault();
+                currentFocusedElement.click();
+            }
+            break;
+    }
+}
+
+function cleanupKeyboardNavigation() {
+    if (currentFocusedElement) {
+        currentFocusedElement.classList.remove('focused-field');
+    }
+    currentFocusedElement = null;
+    allFocusableElements = [];
+    currentFocusIndex = -1;
+    isKeyboardNavigationActive = false;
+    
+    // Hide keyboard hint
+    document.getElementById('keyboardHint').style.display = 'none';
+}
+
+// === Auto Calculate Grand Total ===
+function autoCalculateGrandTotal() {
+    if (!currentEditingOrder || !autoCalculationEnabled) return 0;
+    
+    try {
+        const totalAmount = parseFloat(document.getElementById('totalAmount')?.value || 0) || 0;
+        const discount = parseFloat(document.getElementById('discount')?.value || 0) || 0;
+        const tax = parseFloat(document.getElementById('tax')?.value || 0) || 0;
+        const grandTotal = totalAmount - discount + tax;
+        
+        const grandTotalInput = document.getElementById('grandTotal');
+        if (grandTotalInput) {
+            grandTotalInput.value = fmt(grandTotal);
+            highlightAutoCalculation(grandTotalInput);
+            highlightGrandTotal();
+        }
+        
+        const paid = parseFloat(document.getElementById('paid')?.value || 0) || 0;
+        const remainingInput = document.getElementById('remaining');
+        if (remainingInput) {
+            const remaining = grandTotal - paid;
+            remainingInput.value = fmt(remaining);
+            highlightAutoCalculation(remainingInput);
+            updatePaymentStatusUI(remaining, paid);
+        }
+        
+        if (currentEditingOrder && currentEditingOrder.order) {
+            currentEditingOrder.order.grand_total = grandTotal;
+        }
+        
+        return grandTotal;
+    } catch (error) {
+        console.error('Auto calculation error:', error);
+        return 0;
+    }
+}
+
+// === Highlight element when auto-calculated ===
+function highlightAutoCalculation(element) {
+    if (!element || !autoCalculationEnabled) return;
+    element.classList.add('auto-calc-highlight');
+    setTimeout(() => { element.classList.remove('auto-calc-highlight'); }, 1500);
+}
+
+// === Highlight Grand Total ===
+function highlightGrandTotal() {
+    const grandTotalInput = document.getElementById('grandTotal');
+    if (grandTotalInput) {
+        grandTotalInput.classList.add('grand-total-highlight');
+        setTimeout(() => { grandTotalInput.classList.remove('grand-total-highlight'); }, 2000);
+    }
+}
+
+// === Auto Calculate Item Total ===
+function autoCalculateItemTotal(row) {
+    try {
+        const qty = parseFloat(row.querySelector('.qty-input')?.value || 0) || 0;
+        const price = parseFloat(row.querySelector('.price-input')?.value || 0) || 0;
+        const total = qty * price;
+        
+        const totalEl = row.querySelector('.item-total');
+        if (totalEl) {
+            totalEl.textContent = fmt(total);
+            highlightAutoCalculation(totalEl);
+        }
+        
+        return total;
+    } catch (error) {
+        console.error('Item calculation error:', error);
+        return 0;
+    }
+}
+
+// === Auto Calculate All Totals ===
+function autoCalculateAllTotals() {
+    if (!autoCalculationEnabled) return;
+    
+    try {
+        const tbody = document.getElementById('itemsTbody');
+        let totalItemsAmount = 0;
+        
+        if (tbody) {
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+            rows.forEach(row => {
+                const itemTotal = autoCalculateItemTotal(row);
+                totalItemsAmount += itemTotal;
+            });
+            
+            const totalAmountInput = document.getElementById('totalAmount');
+            if (totalAmountInput) {
+                totalAmountInput.value = fmt(totalItemsAmount);
+                highlightAutoCalculation(totalAmountInput);
+            }
+        }
+        
+        autoCalculateGrandTotal();
+    } catch (error) {
+        console.error('Total calculation error:', error);
+    }
+}
+
+// === recalcRowTotal with price change tracking ===
+function recalcRowTotal(row) {
+    const total = autoCalculateItemTotal(row);
+    autoCalculateAllTotals();
+    return total;
+}
+
+// === Calculate Payment Status ===
+function calculatePaymentStatus(remaining, paid) {
+    if (remaining <= 0 && paid > 0) {
+        return 'paid';
+    } else if (paid > 0) {
+        return 'partial';
+    } else {
+        return 'pending';
+    }
+}
+
+// === Update Payment Status UI ===
+function updatePaymentStatusUI(remaining, paid) {
+    const status = calculatePaymentStatus(remaining, paid);
+    const statusDisplay = document.getElementById('paymentStatusDisplay');
+    
+    if (statusDisplay) {
+        statusDisplay.textContent = status;
+        statusDisplay.style.background = getPaymentStatusColor(status);
+        statusDisplay.style.color = 'white';
+    }
+}
+
+// === Export to PDF Function ===
+async function exportToPDF() {
+    if (!currentEditingOrder) return;
+    
+    const modalContent = document.querySelector('#viewOrderModal .modal-content');
+    const contentClone = modalContent.cloneNode(true);
+    contentClone.classList.add('pdf-export');
+    
+    const buttons = contentClone.querySelectorAll('.btn');
+    buttons.forEach(btn => btn.style.display = 'none');
+    const actionColumns = contentClone.querySelectorAll('.action-column');
+    actionColumns.forEach(col => col.style.display = 'none');
+    
+    const companyHeader = document.createElement('div');
+    companyHeader.className = 'company-header';
+    
+    if (company) {
+        companyHeader.innerHTML = `
+            <div class="company-name">${escapeHtml(company.name || 'AB TRADERS')}</div>
+            <div class="company-details">
+                ${company.address ? `<span>${escapeHtml(company.address)}</span>` : '<span>SHAHDAB COLONY CHUNG MULTAN ROAD LAHORE</span>'}
+                ${company.phone ? `<span>Phone: ${escapeHtml(company.phone)}</span>` : '<span>Phone: 03224457535</span>'}
+                ${company.email ? `<span>Email: ${escapeHtml(company.email)}</span>` : '<span>Email: admin@example.com</span>'}
+            </div>
+        `;
+    } else {
+        companyHeader.innerHTML = `
+            <div class="company-name">AB TRADERS</div>
+            <div class="company-details">
+                <span>SHAHDAB COLONY CHUNG MULTAN ROAD LAHORE</span>
+                <span>Phone: 03224457535</span>
+                <span>Email: admin@example.com</span>
+            </div>
+        `;
+    }
+    
+    contentClone.insertBefore(companyHeader, contentClone.firstChild);
+    
+    const options = {
+        margin: [10, 10, 10, 10],
+        filename: `sales-order-${currentEditingOrder.order.id}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, logging: false },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'] }
+    };
+    
+    try {
+        setLoading(true);
+        await html2pdf().set(options).from(contentClone).save();
+        setLoading(false);
+        showAlert('PDF exported successfully');
+    } catch (error) {
+        console.error('PDF export error:', error);
+        setLoading(false);
+        showAlert('Failed to export PDF', 'danger');
+    }
+}
+
+// ================= INVOICE GENERATION FUNCTIONS =================
+
+// === UPDATED: GENERATE INVOICE FUNCTION - EXACT COPY FROM INVOICE PAGE ===
+async function generateInvoice(orderId = null) {
+    if (!orderId) orderId = currentEditingOrder?.order?.id;
+    if (!orderId) return;
+    
+    try {
+        setLoading(true);
+        
+        // Fetch complete order data
+        const orderRes = await fetch(`${API_BASE}sales-orders/${orderId}`);
+        if (!orderRes.ok) throw new Error('Failed to fetch order');
+        const order = await orderRes.json();
+        
+        // Fetch company data if not already loaded
+        if (!company) {
+            const companyRes = await fetch(`${API_BASE}company`);
+            if (companyRes.ok) {
+                company = await companyRes.json();
+            }
+        }
+        
+        // Fetch user data for sales person
+        if (!users.length) {
+            const usersRes = await fetch(`${API_BASE}users`);
+            if (usersRes.ok) {
+                users = await usersRes.json();
+            }
+        }
+        
+        // Get previous balance if available
+        let previousBalance = 0;
+        if (order.customer_id) {
+            try {
+                const balanceRes = await fetch(`${API_BASE}customers/${order.customer_id}/balance`);
+                if (balanceRes.ok) {
+                    const balanceData = await balanceRes.json();
+                    previousBalance = parseFloat(balanceData.balance) || 0;
+                }
+            } catch (e) {
+                console.warn('Could not fetch customer balance:', e);
+            }
+        }
+        
+        // Populate invoice data
+        document.getElementById('invoiceOrderIdTitle').textContent = `#${order.id}`;
+        document.getElementById('invoiceNumber').textContent = `INV-${order.id}`;
+        document.getElementById('invoiceDate').textContent = new Date(order.order_date).toLocaleDateString('en-GB');
+        
+        // Customer info
+        const customer = customers.find(c => c.id == order.customer_id);
+        const customerName = customer ? customer.name : 'Walk-in Customer';
+        document.getElementById('customerName').textContent = customerName;
+        
+        if (customer && (customer.address || customer.phone)) {
+            document.getElementById('invoiceCustomerAddress').textContent = customer.address || 'No address';
+            document.getElementById('invoiceCustomerPhone').textContent = customer.phone || 'No phone';
+            document.getElementById('invoiceCustomerAddressSection').style.display = 'block';
+        } else {
+            document.getElementById('invoiceCustomerAddressSection').style.display = 'none';
+        }
+        
+        // Show previous balance (moved to invoice meta)
+        // Note: You may want to add a line in invoice-meta for previous balance
+        // For now, it's stored but not displayed unless you add it
+        
+        // Sales person
+        const salesPerson = users.find(u => u.id == order.user_id);
+        document.getElementById('salesPersonName').textContent = salesPerson ? `${salesPerson.full_name} (${salesPerson.email})` : 'Sales Person';
+        
+        // Company info
+        if (company) {
+            document.getElementById('companyName').innerText = company.name || 'Company Name';
+            
+            const companyContactInfo = document.getElementById('companyContactInfo');
+            companyContactInfo.innerHTML = '';
+            
+            if (company.phone) {
+                const phoneDiv = document.createElement('div');
+                phoneDiv.textContent = `Phone: ${company.phone}`;
+                phoneDiv.style.marginBottom = '4px';
+                companyContactInfo.appendChild(phoneDiv);
+            }
+            
+            if (company.address) {
+                let addressLine = '';
+                if (Array.isArray(company.address)) {
+                    addressLine = company.address.join(', ');
+                } else {
+                    addressLine = String(company.address);
+                }
+                
+                const words = addressLine.split(' ');
+                if (words.length <= 4) {
+                    const addressLine1 = document.createElement('div');
+                    addressLine1.className = 'address-line';
+                    addressLine1.textContent = addressLine;
+                    addressLine1.style.marginBottom = '4px';
+                    companyContactInfo.appendChild(addressLine1);
+                } else {
+                    const mid = Math.floor(words.length / 2);
+                    const line1 = words.slice(0, mid).join(' ');
+                    const line2 = words.slice(mid).join(' ');
+                    
+                    const addressLine1 = document.createElement('div');
+                    addressLine1.className = 'address-line';
+                    addressLine1.textContent = line1;
+                    addressLine1.style.marginBottom = '2px';
+                    companyContactInfo.appendChild(addressLine1);
+                    
+                    const addressLine2 = document.createElement('div');
+                    addressLine2.className = 'address-line';
+                    addressLine2.textContent = line2;
+                    addressLine2.style.marginBottom = '4px';
+                    companyContactInfo.appendChild(addressLine2);
+                }
+            }
+            
+            // Company logo
+            const logoEl = document.getElementById('companyLogo');
+            if (company.image_path) { 
+                let logoPath = company.image_path;
+                
+                if (!logoPath.startsWith('http') && !logoPath.startsWith('/')) {
+                    if (logoPath.includes('uploads/')) {
+                        logoPath = `${API_BASE}${logoPath}`;
+                    } else {
+                        logoPath = `${API_BASE}uploads/${logoPath}`;
+                    }
+                }
+                
+                logoPath += (logoPath.includes('?') ? '&' : '?') + 't=' + Date.now();
+                
+                const preloadImage = new Image();
+                preloadImage.onload = function() {
+                    logoEl.src = logoPath; 
+                    logoEl.style.display = 'block'; 
+                    logoEl.alt = company.name || 'Company Logo';
+                };
+                
+                preloadImage.onerror = function() {
+                    logoEl.style.display = 'none';
+                };
+                
+                preloadImage.src = logoPath;
+            } else { 
+                logoEl.style.display = 'none'; 
+            }
+        } else {
+            // Default company info
+            document.getElementById('companyName').innerText = 'AB TRADERS';
+            document.getElementById('companyContactInfo').innerHTML = `
+                <div>Phone: 03224457535</div>
+                <div>SHAHDAB COLONY CHUNG</div>
+                <div>MULTAN ROAD LAHORE</div>
+            `;
+        }
+        
+        // Populate items with proper description formatting
+        const itemsTbody = document.getElementById('invoiceItems');
+        itemsTbody.innerHTML = '';
+        
+        let totalQty = 0;
+        let productCount = 0;
+        let subtotal = 0;
+        
+        if (order.items && order.items.length > 0) {
+            order.items.forEach((item, index) => {
+                const product = findProductById(item.product_id);
+                const productName = product ? product.name : `Product ID: ${item.product_id}`;
+                
+                // Format description - keep as is, no hiding
+                let description = item.description || '';
+                
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="text-center">${index + 1}</td>
+                    <td>${escapeHtml(productName)}</td>
+                    <td>${escapeHtml(description)}</td>
+                    <td class="text-center">${item.quantity}</td>
+                    <td class="text-right">${fmt(item.unit_price)}</td>
+                    <td class="text-right">${fmt(item.total_price)}</td>
+                `;
+                itemsTbody.appendChild(tr);
+                
+                totalQty += parseFloat(item.quantity) || 0;
+                productCount++;
+                subtotal += parseFloat(item.total_price) || 0;
+            });
+        } else {
+            // No items - show empty row
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td colspan="6" class="text-center">No items found</td>
+            `;
+            itemsTbody.appendChild(tr);
+        }
+        
+        document.getElementById('totalProductCount').textContent = productCount;
+        document.getElementById('totalQuantity').textContent = totalQty;
+        
+        // Calculate totals
+        const discount = parseFloat(order.discount || 0);
+        const tax = parseFloat(order.tax_amount || 0);
+        const grandTotal = parseFloat(order.grand_total || 0);
+        
+        document.getElementById('subtotalAmount').textContent = fmt(subtotal);
+        document.getElementById('discountAmount').textContent = fmt(discount);
+        document.getElementById('taxAmount').textContent = fmt(tax);
+        document.getElementById('totalAmountInvoice').textContent = fmt(grandTotal);
+        
+        // Payment info
+        const paymentsRes = await fetch(`${API_BASE}sales-payments/`);
+        const allPayments = paymentsRes.ok ? await paymentsRes.json() : [];
+        const payments = allPayments.filter(p => p.sales_order_id === parseInt(orderId));
+        const totalPaid = payments.reduce((s, p) => s + Number(p.amount || 0), 0);
+        const remaining = grandTotal - totalPaid;
+        const lastPayment = payments.length ? payments[payments.length - 1] : null;
+        
+        document.getElementById('invoicePaid').textContent = fmt(totalPaid);
+        document.getElementById('invoiceRemaining').textContent = fmt(remaining);
+        document.getElementById('invoiceStatus').textContent = order.payment_status || 'pending';
+        document.getElementById('invoicePaymentMethod').textContent = lastPayment ? lastPayment.payment_method : 'Cash';
+        
+        document.getElementById('invoicePaidInline').textContent = fmt(totalPaid);
+        document.getElementById('invoiceRemainingInline').textContent = fmt(remaining);
+        
+        // Show invoice section
+        document.getElementById('invoiceSection').style.display = 'block';
+        
+        // Close order modal and show invoice modal
+        const viewOrderModal = bootstrap.Modal.getInstance(document.getElementById('viewOrderModal'));
+        if (viewOrderModal) viewOrderModal.hide();
+        
+        setLoading(false);
+        invoiceModal.show();
+        
+    } catch (error) {
+        console.error('Error generating invoice:', error);
+        setLoading(false);
+        showAlert('Failed to generate invoice: ' + error.message, 'danger');
+    }
+}
+
+// === FIXED PRINT INVOICE FUNCTION ===
+function printInvoice() {
+    // Get the invoice section
+    const invoiceSection = document.getElementById('invoiceSection');
+    
+    // Clone the invoice section to avoid affecting the original
+    const invoiceClone = invoiceSection.cloneNode(true);
+    invoiceClone.id = 'printInvoiceClone';
+    
+    // Remove all buttons and interactive elements from clone
+    invoiceClone.querySelectorAll('.btn, .no-print, button, .modal-header, .modal-footer, .btn-close').forEach(el => {
+        if (el) el.remove();
+    });
+    
+    // Ensure all elements are visible
+    invoiceClone.style.display = 'block';
+    invoiceClone.style.position = 'absolute';
+    invoiceClone.style.left = '0';
+    invoiceClone.style.top = '0';
+    invoiceClone.style.width = '80mm';
+    invoiceClone.style.margin = '0';
+    invoiceClone.style.padding = '2mm';
+    invoiceClone.style.background = 'white';
+    invoiceClone.style.zIndex = '9999';
+    invoiceClone.style.boxShadow = 'none';
+    invoiceClone.style.border = 'none';
+    
+    // Add clone to body
+    document.body.appendChild(invoiceClone);
+    
+    // Force print after small delay
+    setTimeout(() => {
+        window.print();
+        
+        // Cleanup after print dialog closes
+        setTimeout(() => {
+            document.body.removeChild(invoiceClone);
+        }, 1000);
+    }, 300);
+}
+
+// === CLOSE INVOICE FUNCTION ===
+function closeInvoice() {
+    const invoiceModal = bootstrap.Modal.getInstance(document.getElementById('invoiceModal'));
+    if (invoiceModal) {
+        invoiceModal.hide();
+    }
+    
+    // Remove thermal class if it was added
+    const invoiceSection = document.getElementById('invoiceSection');
+    invoiceSection.classList.remove('thermal-invoice');
+}
+
+// Invoice print button handlers
+document.getElementById('printBtn').addEventListener('click', printInvoice);
+document.getElementById('closeInvoiceBtn').addEventListener('click', closeInvoice);
+
+// Invoice modal hide event
+document.getElementById('invoiceModal').addEventListener('hidden.bs.modal', function () {
+    // Remove thermal class
+    const invoiceSection = document.getElementById('invoiceSection');
+    invoiceSection.classList.remove('thermal-invoice');
+    
+    // Show success message
+    setTimeout(() => {
+        showAlert('Invoice generated successfully! Ready for new order.', 'success');
+    }, 300);
+});
+
+// --- Loading ---
+function setLoading(show) {
+    document.getElementById('overlayLoader').style.display = show ? 'flex' : 'none';
+}
+
+// --- Alerts ---
+function showAlert(msg, type = "success", timeout = 3000) {
+    const alertPlaceholder = document.getElementById("alert-placeholder");
+    const wrap = document.createElement("div");
+    wrap.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show">${msg}<button class="btn-close" data-bs-dismiss="alert"></button></div>`;
+    alertPlaceholder.append(wrap);
+    if (timeout) setTimeout(() => wrap.remove(), timeout);
+}
+
+/* ---------------- load master data ---------------- */
+async function loadMasterData() {
+    try {
+        const [ordersRes, custRes, prodRes, compRes] = await Promise.all([
+            fetch(`${API_BASE}sales-orders?limit=9999`),
+            fetch(`${API_BASE}customers`),
+            fetch(`${API_BASE}products`),
+            fetch(`${API_BASE}company`)
+        ]);
+        
+        if (!ordersRes.ok || !custRes.ok || !prodRes.ok) 
+            throw new Error('Failed to fetch master data');
+        
+        orders = await ordersRes.json();
+        customers = await custRes.json();
+        products = await prodRes.json();
+        company = compRes.ok ? await compRes.json() : null;
+        
+        // Load payments for each order and update paid amount & payment method
+        for (let order of orders) {
+            try {
+                const paymentsRes = await fetch(`${API_BASE}sales-payments/`);
+                if (paymentsRes.ok) {
+                    const allPayments = await paymentsRes.json();
+                    const orderPayments = allPayments.filter(p => p.sales_order_id === order.id);
+                    const totalPaid = orderPayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+                    const lastPayment = orderPayments.length > 0 ? orderPayments[orderPayments.length - 1] : null;
+                    
+                    order.total_paid = totalPaid;
+                    order.payment_method = lastPayment ? lastPayment.payment_method : null;
+                    order.remaining_amount = (Number(order.grand_total) || 0) - totalPaid;
+                    order.payment_status = calculatePaymentStatus(order.remaining_amount, totalPaid);
+                }
+            } catch (e) {
+                console.error('Error loading payments for order', order.id, e);
+            }
+        }
+        
+        orders.sort((a, b) => b.id - a.id);
+        
+    } catch (err) {
+        console.error(err);
+        showAlert("❌ Failed to load data from API. Check backend and CORS.", "danger");
+    }
+}
+
+async function loadDataAndRender() {
+    await loadMasterData();
+    currentPage = 1;
+    renderTable();
+    renderPagination();
+}
+
+/* ---------------- render orders table ---------------- */
+function getFilteredOrders() {
+    const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+    if (!q) return orders;
+    return orders.filter(o => {
+        const cust = findCustomerName(o.customer_id).toLowerCase();
+        return String(o.id).includes(q) || cust.includes(q);
+    });
+}
+
+function renderTable() {
+    const data = getFilteredOrders();
+    const total = data.length;
+    const start = (currentPage - 1) * rowsPerPage;
+    const pageData = data.slice(start, start + rowsPerPage);
+    const ordersTable = document.getElementById('ordersTable');
+    ordersTable.innerHTML = '';
+
+    if (!pageData.length) {
+        ordersTable.innerHTML = '<tr><td colspan="12" class="text-center text-muted">No orders found.</td></tr>';
+        document.getElementById('resultsInfo').textContent = `Showing 0 of ${total} orders`;
+        return;
+    }
+
+    for (const o of pageData) {
+        const cust = escapeHtml(findCustomerName(o.customer_id));
+        const statusClass = getPaymentStatusClass(o.payment_status);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${o.id}</td>
+            <td class="text-start px-3">${cust}</td>
+            <td>${o.order_date ? new Date(o.order_date).toLocaleDateString('en-GB') : '-'}</td>
+            <td>${fmt(o.total_amount)}</td>
+            <td>${fmt(o.discount)}</td>
+            <td>${fmt(o.tax_amount)}</td>
+            <td><strong>${fmt(o.grand_total)}</strong></td>
+            <td class="paid-amount-cell">
+                <input type="number" class="form-control form-control-sm paid-input" 
+                       data-order-id="${o.id}" 
+                       value="${fmt(o.total_paid || 0)}" 
+                       style="width: 100px;">
+            </td>
+            <td>${escapeHtml(o.payment_method || '')}</td>
+            <td>${fmt(o.remaining_amount || 0)}</td>
+            <td>
+                <span class="payment-status-badge ${statusClass}">
+                    ${o.payment_status || 'pending'}
+                </span>
+            </td>
+            <td>
+                <div class="d-flex gap-2 justify-content-center">
+                    <button class="btn btn-sm btn-outline-primary view-btn btn-action" data-id="${o.id}" title="View"><i class="bi bi-eye"></i></button>
+                    <button class="btn btn-sm btn-outline-danger delete-btn btn-action" data-id="${o.id}" title="Delete"><i class="bi bi-trash"></i></button>
+                </div>
+            </td>
+        `;
+        ordersTable.appendChild(tr);
+    }
+
+    document.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', e => openOrderModal(e.currentTarget.dataset.id)));
+    document.querySelectorAll('.delete-btn').forEach(b => b.addEventListener('click', e => showDeleteConfirmation(e.currentTarget.dataset.id)));
+    
+    // Add event listeners for paid amount updates - REMOVED UPDATE BUTTON
+    document.querySelectorAll('.paid-input').forEach(input => {
+        input.addEventListener('blur', function() {
+            updatePaidAmountFromInput(this);
+        });
+        input.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                updatePaidAmountFromInput(this);
+            }
+        });
+    });
+    
+    document.getElementById('resultsInfo').textContent = `Showing ${Math.min(start + 1, total)}-${Math.min(start + pageData.length, total)} of ${total} orders`;
+}
+
+/* ========== UPDATE PAID AMOUNT FROM TABLE ========== */
+async function updatePaidAmountFromInput(input) {
+    const orderId = parseInt(input.dataset.orderId);
+    const newPaidAmount = parseFloat(input.value || 0);
+    
+    try {
+        setLoading(true);
+        
+        // Get the order details
+        const orderRes = await fetch(`${API_BASE}sales-orders/${orderId}`);
+        if (!orderRes.ok) throw new Error('Failed to fetch order');
+        const order = await orderRes.json();
+        
+        const grandTotal = parseFloat(order.grand_total || 0);
+        const currentPaid = parseFloat(order.total_paid || 0);
+        
+        // Calculate payment difference
+        const paymentDiff = newPaidAmount - currentPaid;
+        
+        if (Math.abs(paymentDiff) > 0.01) {
+            // Create a new payment record
+            const paymentData = {
+                sales_order_id: orderId,
+                payment_method: order.payment_method || 'cash',
+                amount: Math.abs(paymentDiff),
+                reference_no: `Paid amount update from table`,
+                payment_date: new Date().toISOString()
+            };
+            
+            const paymentRes = await fetch(`${API_BASE}sales-payments/`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(paymentData)
+            });
+            
+            if (!paymentRes.ok) throw new Error('Failed to create payment');
+            
+            // Update order status
+            const newPaymentStatus = calculatePaymentStatus(grandTotal - newPaidAmount, newPaidAmount);
+            const orderUpdateRes = await fetch(`${API_BASE}sales-orders/${orderId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    payment_status: newPaymentStatus
+                })
+            });
+            
+            if (!orderUpdateRes.ok) throw new Error('Failed to update order status');
+            
+            // Highlight the input
+            input.classList.add('paid-update-highlight');
+            setTimeout(() => input.classList.remove('paid-update-highlight'), 2000);
+            
+            showPaidUpdateNotification(`Paid amount updated to ${fmt(newPaidAmount)}`);
+            
+            // Reload data
+            await loadMasterData();
+            renderTable();
+            renderPagination();
+        }
+        
+        setLoading(false);
+    } catch (err) {
+        console.error(err);
+        setLoading(false);
+        showAlert('❌ Failed to update paid amount: ' + err.message, 'danger');
+        
+        // Reset input to original value
+        const order = orders.find(o => o.id === orderId);
+        if (order) {
+            input.value = fmt(order.total_paid || 0);
+        }
+    }
+}
+
+/* ---------------- pagination ---------------- */
+function renderPagination() {
+    const data = getFilteredOrders();
+    const totalPages = Math.max(1, Math.ceil(data.length / rowsPerPage));
+    const paginationEl = document.getElementById('pagination');
+    paginationEl.innerHTML = '';
+
+    for (let i = 1; i <= totalPages; i++) {
+        const li = document.createElement("li");
+        li.className = `page-item ${i === currentPage ? 'active' : ''}`;
+        li.innerHTML = `<a href="#" class="page-link">${i}</a>`;
+        li.querySelector("a").addEventListener("click", e => { e.preventDefault(); currentPage = i; renderTable(); renderPagination(); });
+        paginationEl.appendChild(li);
+    }
+}
+
+/* ---------------- show delete confirmation modal ---------------- */
+async function showDeleteConfirmation(orderId) {
+    try {
+        const orderRes = await fetch(`${API_BASE}sales-orders/${orderId}`);
+        if (!orderRes.ok) throw new Error('Failed to fetch order details');
+        const order = await orderRes.json();
+        orderToDelete = order;
+        const customerName = findCustomerName(order.customer_id);
+        
+        let itemsHtml = '';
+        if (order.items && order.items.length > 0) {
+            itemsHtml = '<h6 class="mt-3">Items in this order:</h6><div class="order-items-list">';
+            order.items.forEach(item => {
+                const product = findProductById(item.product_id);
+                const productName = product ? product.name : `Product ID: ${item.product_id}`;
+                itemsHtml += `
+                    <div class="d-flex justify-content-between border-bottom py-1">
+                        <span>${escapeHtml(productName)}</span>
+                        <span>${item.quantity} × ${fmt(item.unit_price)} = ${fmt(item.total_price)}</span>
+                    </div>
+                `;
+            });
+            itemsHtml += '</div>';
+        }
+        
+        document.getElementById('deleteOrderDetails').innerHTML = `
+            <div class="text-start">
+                <p><strong>Order ID:</strong> #${order.id}</p>
+                <p><strong>Customer:</strong> ${escapeHtml(customerName)}</p>
+                <p><strong>Date:</strong> ${new Date(order.order_date).toLocaleDateString()}</p>
+                <p><strong>Grand Total:</strong> Rs ${fmt(order.grand_total)}</p>
+                <p><strong>Paid Amount:</strong> Rs ${fmt(order.total_paid || 0)}</p>
+                <p><strong>Payment Status:</strong> <span class="payment-status-badge ${getPaymentStatusClass(order.payment_status)}">${order.payment_status}</span></p>
+                ${itemsHtml}
+            </div>
+        `;
+        
+        deleteOrderModal.show();
+    } catch (err) {
+        console.error(err);
+        showAlert('❌ Failed to load order details for deletion', 'danger');
+    }
+}
+
+/* ---------------- delete order with proper stock restoration ---------------- */
+async function deleteOrder() {
+    if (!orderToDelete) return;
+    
+    try {
+        setLoading(true);
+        const orderId = orderToDelete.id;
+        
+        // ✅ First fetch items from order before deletion
+        const orderRes = await fetch(`${API_BASE}sales-orders/${orderId}`);
+        if (!orderRes.ok) throw new Error('Failed to fetch order before deletion');
+        const order = await orderRes.json();
+        const items = order.items || [];
+        
+        console.log(`Found ${items.length} items to restore stock for`);
+        
+        // ✅ Restore stock for each item BEFORE deleting order
+        for (const item of items) {
+            try {
+                console.log(`Restoring stock for product ${item.product_id}: ${item.quantity} units`);
+                await adjustProductStock(item.product_id, +item.quantity);
+            } catch (stockErr) {
+                console.error(`Failed to restore stock for product ${item.product_id}:`, stockErr);
+            }
+        }
+        
+        // ✅ Now delete the order
+        const res = await fetch(`${API_BASE}sales-orders/${orderId}`, { 
+            method: 'DELETE' 
+        });
+        
+        if (!res.ok) {
+            const errorText = await res.text().catch(() => 'Unknown error');
+            throw new Error(`Delete failed: ${errorText}`);
+        }
+        
+        // ✅ Also delete associated payments
+        try {
+            const paymentsRes = await fetch(`${API_BASE}sales-payments/`);
+            if (paymentsRes.ok) {
+                const allPayments = await paymentsRes.json();
+                const orderPayments = allPayments.filter(p => p.sales_order_id === parseInt(orderId));
+                for (const payment of orderPayments) {
+                    await fetch(`${API_BASE}sales-payments/${payment.id}`, { method: 'DELETE' });
+                }
+            }
+        } catch (paymentErr) {
+            console.error('Error deleting payments:', paymentErr);
+        }
+        
+        orderToDelete = null;
+        deleteOrderModal.hide();
+        await loadMasterData();
+        renderTable();
+        renderPagination();
+        setLoading(false);
+        showAlert('✅ Order deleted successfully and stock restored');
+    } catch (err) {
+        console.error(err);
+        setLoading(false);
+        showAlert('❌ Failed to delete order: ' + (err.message || err), 'danger');
+        deleteOrderModal.hide();
+    }
+}
+
+/* ---------------- open order modal ---------------- */
+async function openOrderModal(orderId = null) {
+    try {
+        stockAdjustmentsMade.clear();
+        pendingPriceUpdate = null;
+        priceChangedProducts.clear();
+        originalPrices.clear(); // Clear last price tracking
+        
+        if (orderId) {
+            const orderRes = await fetch(`${API_BASE}sales-orders/${orderId}`);
+            if (!orderRes.ok) throw new Error('Order fetch failed');
+            const order = await orderRes.json();
+            const items = order.items || [];
+            
+            const paymentsRes = await fetch(`${API_BASE}sales-payments/`);
+            const allPayments = paymentsRes.ok ? await paymentsRes.json() : [];
+            const payments = allPayments.filter(p => p.sales_order_id === parseInt(orderId));
+            
+            const totalPaid = payments.reduce((s, p) => s + Number(p.amount || 0), 0);
+            const lastPayment = payments.length ? payments[payments.length - 1] : null;
+            
+            currentEditingOrder = {
+                order: { 
+                    ...order, 
+                    total_paid: totalPaid, 
+                    payment_method: lastPayment ? lastPayment.payment_method : null,
+                    remaining_amount: (Number(order.grand_total) || 0) - totalPaid,
+                    original_payment_status: order.payment_status
+                },
+                items: items.map(i => ({ ...i })),
+                payments: payments,
+                originalItems: JSON.parse(JSON.stringify(items))
+            };
+            document.getElementById('modalOrderIdTitle').textContent = `#${orderId}`;
+        } else {
+            const now = new Date().toISOString();
+            currentEditingOrder = {
+                order: {
+                    id: null,
+                    branch_id: 1,
+                    customer_id: null,
+                    user_id: 1,
+                    order_date: now,
+                    total_amount: 0,
+                    discount: 0,
+                    tax_amount: 0,
+                    grand_total: 0,
+                    payment_status: 'pending',
+                    total_paid: 0,
+                    remaining_amount: 0,
+                    payment_method: null,
+                    original_payment_status: 'pending'
+                },
+                items: [],
+                payments: [],
+                originalItems: []
+            };
+            document.getElementById('modalOrderIdTitle').textContent = 'New Order';
+        }
+        renderOrderEditor();
+        const modal = new bootstrap.Modal(document.getElementById('viewOrderModal'));
+        modal.show();
+        
+        setupAutoCalculationListeners();
+        setTimeout(() => { autoCalculateAllTotals(); }, 100);
+        
+        // Initialize keyboard navigation after modal is shown
+        setTimeout(() => {
+            initializeKeyboardNavigation();
+        }, 500);
+    } catch (err) {
+        console.error(err);
+        showAlert('❌ Failed to open order', 'danger');
+    }
+}
+
+/* ---------------- render order editor ---------------- */
+function renderOrderEditor() {
+    if (!currentEditingOrder) return;
+    const { order, items, payments } = currentEditingOrder;
+    
+    const datalist = products.map(p => {
+        const price = (p.selling_price ?? p.sale_price ?? p.price ?? p.unit_price ?? 0);
+        return `<option data-id="${p.id}" data-price="${price}" value="${escapeHtml(p.name)}"></option>`;
+    }).join('');
+
+    // Show price change warnings if any
+    const priceWarnings = Array.from(priceChangedProducts.values()).map(p => `
+        <div class="price-warning">
+            <i class="bi bi-exclamation-triangle text-warning"></i>
+            Price changed for <strong>${escapeHtml(p.productName)}</strong>: 
+            ${fmt(p.oldPrice)} → ${fmt(p.newPrice)}
+            <span class="price-changed-badge">Changed</span>
+        </div>
+    `).join('');
+
+    const itemsRows = items.map(it => {
+        const prod = findProductById(it.product_id) || { 
+            id: it.product_id, 
+            name: String(it.product_id), 
+            selling_price: it.unit_price 
+        };
+        const unitPrice = fmt(it.unit_price || (prod.selling_price ?? 0));
+        const hasPriceChange = priceChangedProducts.has(it.product_id);
+        
+        return `
+            <tr data-id="${it.id || ''}">
+                <td class="prod-col text-start p-1">
+                    <input class="form-control prod-input" list="productList" value="${escapeHtml(prod.name)}" />
+                    ${hasPriceChange ? '<span class="price-changed-indicator"><i class="bi bi-arrow-up-right"></i> Changed</span>' : ''}
+                </td>
+                <td class="p-1"><input class="form-control qty-input" type="number" min="1" value="${it.quantity}" data-original-qty="${it.quantity}"></td>
+                <td class="p-1"><input class="form-control price-input" type="number" step="0.01" value="${unitPrice}" style="${hasPriceChange ? 'border-color: #ffc107;' : ''}"></td>
+                <td class="p-1 text-center"><div class="form-control item-total total-field" disabled>${fmt(it.total_price)}</div></td>
+                <td class="p-1 text-center action-column">
+                    <button class="btn btn-sm btn-outline-danger del-item btn-action" title="Delete item"><i class="bi bi-trash"></i></button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+
+    const paymentsHtml = payments.length ? 
+        payments.map(p => `<li>${new Date(p.payment_date).toLocaleString()} — ${p.payment_method} — ${fmt(p.amount)} — ${escapeHtml(p.reference_no || '')}</li>`).join('') : 
+        '<li class="text-muted">No payments</li>';
+
+    const html = `
+        <datalist id="productList">${datalist}</datalist>
+        
+        ${priceWarnings}
+        
+        <div class="mb-3 row g-2">
+            <div class="col-md-3"><label class="form-label">Order No</label><input class="form-control" value="${order.id ? order.id : '—'}" disabled></div>
+            <div class="col-md-4"><label class="form-label">Customer</label>
+                <select id="editorCustomer" class="form-select">
+                    <option value="">— Select customer —</option>
+                    ${customers.map(c => `<option value="${c.id}" ${c.id === order.customer_id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+                </select>
+            </div>
+            <div class="col-md-3"><label class="form-label">Order Date</label><input type="date" id="editorDate" class="form-control" value="${toDateInput(order.order_date)}"></div>
+            <div class="col-md-2 d-flex align-items-end"><button id="addItemBtn" class="btn btn-primary w-100"><i class="bi bi-plus"></i> Add Item</button></div>
+        </div>
+        
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th class="text-start">Product</th><th style="width:100px">Qty</th><th style="width:120px">Unit Price</th><th style="width:120px">Total</th><th style="width:120px" class="action-column">Actions</th></tr></thead>
+                <tbody id="itemsTbody">${itemsRows}</tbody>
+            </table>
+        </div>
+        
+        <!-- Order Totals Section -->
+        <div class="row g-3 mt-3 align-items-end">
+            <div class="col-md-2"><label>Total Items</label><div class="form-control stat" id="itemsCount">0</div></div>
+            <div class="col-md-2"><label>Total Amount</label><input id="totalAmount" class="form-control stat total-field" value="${fmt(order.total_amount)}" readonly></div>
+            <div class="col-md-2"><label>Discount</label><input id="discount" class="form-control" value="${fmt(order.discount)}"></div>
+            <div class="col-md-2"><label>Tax Amount</label><input id="tax" class="form-control" value="${fmt(order.tax_amount)}"></div>
+            <div class="col-md-2"><label>Grand Total</label><input id="grandTotal" class="form-control stat calculated-field" value="${fmt(order.grand_total)}" readonly style="background-color: #f0f8ff; color: #0d6efd; font-weight: bold;"></div>
+        </div>
+        
+        <!-- Payment Section -->
+        <div class="payment-section mt-4">
+            <h6 class="fw-bold mb-3">Payment Information</h6>
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Total Paid</label>
+                    <input id="paid" class="form-control" value="${fmt(order.total_paid || 0)}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Additional Payment</label>
+                    <input id="additionalPayment" class="form-control" value="0.00" placeholder="Enter amount">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Remaining Amount</label>
+                    <input id="remaining" class="form-control stat calculated-field" value="${fmt(order.remaining_amount || 0)}" readonly>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Payment Status</label>
+                    <div id="paymentStatusDisplay" class="form-control" style="background: ${getPaymentStatusColor(order.payment_status)}; color: white; font-weight: bold; text-align: center;">
+                        ${order.payment_status || 'pending'}
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Payment Method</label>
+                    <select id="paymentMethod" class="form-select">
+                        <option value="">Select Method</option>
+                        <option value="cash" ${order.payment_method === 'cash' ? 'selected' : ''}>Cash</option>
+                        <option value="credit_card" ${order.payment_method === 'credit_card' ? 'selected' : ''}>Credit Card</option>
+                        <option value="debit_card" ${order.payment_method === 'debit_card' ? 'selected' : ''}>Debit Card</option>
+                        <option value="bank_transfer" ${order.payment_method === 'bank_transfer' ? 'selected' : ''}>Bank Transfer</option>
+                        <option value="mobile_wallet" ${order.payment_method === 'mobile_wallet' ? 'selected' : ''}>Mobile Wallet</option>
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label">Reference No (optional)</label>
+                    <input id="paymentRef" class="form-control" placeholder="Reference #">
+                </div>
+            </div>
+        </div>
+        
+        <div class="mt-3">
+            <h6>Payments History</h6>
+            <ul>${paymentsHtml}</ul>
+        </div>
+        
+        <!-- Auto Calculation Info -->
+        <div class="alert alert-info mt-3">
+            <i class="bi bi-info-circle"></i> <strong>Auto Calculation Enabled:</strong> Grand Total is automatically calculated as (Total - Discount + Tax). Changing any field will update calculations in real-time.
+        </div>
+        
+        <!-- Price Update Status -->
+        ${priceChangedProducts.size > 0 ? `
+        <div class="alert alert-warning mt-3">
+            <i class="bi bi-exclamation-triangle"></i> <strong>Note:</strong> ${priceChangedProducts.size} product price(s) have been changed. These will be updated in the original products when you save.
+        </div>
+        ` : ''}
+        
+        <!-- Last Price Status -->
+        <div class="last-price-status ${lastPriceEnabled ? 'active' : 'inactive'}">
+            <i class="bi ${lastPriceEnabled ? 'bi-toggle-on' : 'bi-toggle-off'}"></i>
+            Last Price: <strong>${lastPriceEnabled ? 'ON' : 'OFF'}</strong>
+        </div>
+        
+        <!-- Keyboard Navigation Hint -->
+        <div class="alert alert-secondary mt-3">
+            <i class="bi bi-keyboard"></i> <strong>Keyboard Navigation Active:</strong> Use <kbd>↑</kbd><kbd>↓</kbd> to move between rows, <kbd>←</kbd><kbd>→</kbd> to switch fields, <kbd>Tab</kbd> for next field, <kbd>Shift+Tab</kbd> for previous field.
+        </div>
+    `;
+    document.getElementById('viewOrderContent').innerHTML = html;
+
+    document.getElementById('addItemBtn').addEventListener('click', onAddItemClick);
+    document.getElementById('exportPdfBtn').addEventListener('click', exportToPDF);
+    
+    // Last Price Toggle Button
+    document.getElementById('lastPriceToggleBtn').addEventListener('click', toggleLastPrice);
+    
+    // IMPORTANT: Generate Invoice button event listener
+    document.getElementById('generateInvoiceBtn').addEventListener('click', async () => {
+        if (!currentEditingOrder?.order?.id) return;
+        
+        // Save any pending changes first
+        await document.getElementById('saveOrderBtn').click();
+        
+        // Give small delay for save to complete
+        setTimeout(() => {
+            generateInvoice(currentEditingOrder.order.id);
+        }, 500);
+    });
+    
+    // Add customer change listener for last price
+    document.getElementById('editorCustomer').addEventListener('change', async function() {
+        if (lastPriceEnabled && this.value) {
+            await applyLastPricesToAllRows();
+        }
+    });
+    
+    attachItemRowEvents();
+    updateItemsCount();
+}
+
+/* ---------------- update items count ---------------- */
+function updateItemsCount() {
+    const tbody = document.getElementById('itemsTbody');
+    const count = tbody ? tbody.querySelectorAll('tr').length : 0;
+    const itemsCountEl = document.getElementById('itemsCount');
+    if (itemsCountEl) {
+        itemsCountEl.textContent = count;
+    }
+}
+
+/* ---------------- update paid amount when additional payment is entered ---------------- */
+function updatePaidAmount() {
+    const additionalPayment = parseFloat(document.getElementById('additionalPayment')?.value || 0) || 0;
+    const currentPaid = parseFloat(document.getElementById('paid')?.value || 0) || 0;
+    const originalPaid = currentEditingOrder.order.total_paid || 0;
+    const newPaid = originalPaid + additionalPayment;
+    document.getElementById('paid').value = fmt(newPaid);
+    autoCalculateGrandTotal();
+}
+
+/* ---------------- attach item row events with auto calculation ---------------- */
+function attachItemRowEvents() {
+    const tbody = document.getElementById('itemsTbody');
+    if (!tbody) return;
+
+    tbody.querySelectorAll('tr').forEach(row => {
+        const prodInput = row.querySelector('.prod-input');
+        const qtyInput = row.querySelector('.qty-input');
+        const priceInput = row.querySelector('.price-input');
+
+        prodInput.addEventListener('change', (e) => {
+            const name = e.target.value.trim();
+            const product = findProductByNameCaseInsensitive(name);
+            if (!product) {
+                e.target.classList.add('is-invalid');
+                showAlert(`Product not found: "${name}". Please select a valid product.`, 'warning');
+                return;
+            }
+            e.target.classList.remove('is-invalid');
+            const price = (product.selling_price ?? product.sale_price ?? product.price ?? product.unit_price ?? 0);
+            priceInput.value = fmt(price);
+            const available = Number(product.stock_quantity || 0);
+            qtyInput.max = available;
+            if (Number(qtyInput.value) > available) qtyInput.value = available;
+            if (available === 0) {
+                showAlert(`"${product.name}" is out of stock (0). Cannot add until replenished.`, 'warning');
+                qtyInput.value = 0;
+                qtyInput.classList.add('is-invalid');
+            } else {
+                qtyInput.classList.remove('is-invalid');
+            }
+            recalcRowTotal(row);
+            updateItemsCount();
+            
+            // If last price is enabled, apply last price
+            if (lastPriceEnabled) {
+                const customerId = parseInt(document.getElementById('editorCustomer')?.value);
+                if (customerId && product.id) {
+                    setTimeout(() => {
+                        applyLastPriceToRow(row, customerId, product.id);
+                    }, 100);
+                }
+            }
+        });
+
+        qtyInput.addEventListener('input', () => {
+            const name = prodInput.value.trim();
+            const product = findProductByNameCaseInsensitive(name);
+            if (!product) return;
+            const available = Number(product.stock_quantity || 0);
+            let requested = Number(qtyInput.value || 0);
+            if (requested <= 0) requested = 1;
+            if (requested > available) {
+                qtyInput.value = available;
+                showAlert(`Only ${available} units available for "${product.name}". Quantity adjusted to ${available}.`, 'warning');
+            }
+            recalcRowTotal(row);
+        });
+
+        priceInput.addEventListener('input', () => {
+            recalcRowTotal(row);
+        });
+
+        // Detect price changes when user finishes editing
+        priceInput.addEventListener('change', () => {
+            const name = prodInput.value.trim();
+            const product = findProductByNameCaseInsensitive(name);
+            if (product) {
+                const newPrice = parseFloat(priceInput.value || 0);
+                const oldPrice = parseFloat(product.selling_price || product.sale_price || product.price || 0);
+                
+                // Only ask if price changed significantly (more than 0.01)
+                if (Math.abs(newPrice - oldPrice) > 0.01) {
+                    showPriceUpdateConfirmation(product.id, product.name, oldPrice, newPrice);
+                }
+            }
+        });
+
+        const delBtn = row.querySelector('.del-item');
+        if (delBtn) delBtn.addEventListener('click', onDeleteItemClick);
+    });
+}
+
+/* ---------------- add item click (create unsaved row) ---------------- */
+function onAddItemClick() {
+    const tbody = document.getElementById('itemsTbody');
+    const newRow = document.createElement('tr');
+    newRow.id = 'row_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    newRow.innerHTML = `
+        <td class="prod-col text-start p-1"><input class="form-control prod-input" list="productList" value="" placeholder="Type product & select"></td>
+        <td class="p-1"><input class="form-control qty-input" type="number" min="1" value="1" data-original-qty="1"></td>
+        <td class="p-1"><input class="form-control price-input" type="number" step="0.01" value="0.00"></td>
+        <td class="p-1 text-center"><div class="form-control item-total total-field" disabled>0.00</div></td>
+        <td class="p-1 text-center action-column">
+            <button class="btn btn-sm btn-outline-danger del-item btn-action" title="Delete item"><i class="bi bi-trash"></i></button>
+        </td>
+    `;
+    tbody.appendChild(newRow);
+
+    newRow.querySelector('.del-item').addEventListener('click', onDeleteItemClick);
+    attachItemRowEvents();
+    newRow.querySelector('.prod-input')?.focus();
+    recalcRowTotal(newRow);
+    updateItemsCount();
+    
+    // Re-initialize keyboard navigation to include new element
+    setTimeout(() => {
+        if (isKeyboardNavigationActive) {
+            initializeKeyboardNavigation();
+        }
+    }, 100);
+}
+
+/* ---------------- read row payload ---------------- */
+function readRowToPayload(row) {
+    const prodName = (row.querySelector('.prod-input')?.value || '').trim();
+    const product = findProductByNameCaseInsensitive(prodName);
+    if (!product) throw new Error(`Invalid product name: "${prodName}". Please choose an existing product.`);
+    const quantity = parseFloat((row.querySelector('.qty-input')?.value || '0').toString().replace(/[^\d.\-]/g, '')) || 0;
+    const unit_price = parseFloat((row.querySelector('.price-input')?.value || '0').toString().replace(/[^\d.\-]/g, '')) || 0;
+    if (quantity <= 0) throw new Error('Quantity must be at least 1.');
+    if (quantity > Number(product.stock_quantity || 0)) throw new Error(`Not enough stock for ${product.name}. Available: ${product.stock_quantity}.`);
+    return {
+        product_id: product.id,
+        unit_id: 1,
+        quantity,
+        unit_price,
+        total_price: quantity * unit_price
+    };
+}
+
+/* ---------------- delete item (saved or unsaved) ---------------- */
+async function onDeleteItemClick(e) {
+    const row = e.currentTarget.closest('tr');
+    const id = row.dataset.id;
+    const rowId = row.id;
+    
+    if (id) {
+        if (!confirm('Delete this saved item? This will restore its quantity to product stock.')) return;
+        try {
+            const itemRes = await fetch(`${API_BASE}sales-order-items/${id}`);
+            const item = itemRes.ok ? await itemRes.json() : null;
+            const del = await fetch(`${API_BASE}sales-order-items/${id}`, { method: 'DELETE' });
+            if (!del.ok) throw new Error('Delete failed');
+            if (item) {
+                const adjustmentKey = `delete_${item.product_id}_${item.quantity}`;
+                if (!stockAdjustmentsMade.has(adjustmentKey)) {
+                    await adjustProductStock(item.product_id, +Number(item.quantity || 0));
+                    stockAdjustmentsMade.add(adjustmentKey);
+                }
+            }
+            
+            // Remove from original prices map
+            if (rowId) {
+                originalPrices.delete(rowId);
+            }
+            
+            showAlert('✅ Item deleted and stock restored');
+            await reloadEditingOrderItems();
+        } catch (err) {
+            console.error(err);
+            showAlert('❌ Failed to delete item: ' + (err.message || err), 'danger');
+        }
+    } else {
+        // Remove from original prices map
+        if (rowId) {
+            originalPrices.delete(rowId);
+        }
+        
+        row.remove();
+        autoCalculateAllTotals();
+        updateItemsCount();
+        
+        // Re-initialize keyboard navigation after deletion
+        setTimeout(() => {
+            if (isKeyboardNavigationActive) {
+                initializeKeyboardNavigation();
+            }
+        }, 100);
+    }
+}
+
+/* ---------------- reload items ---------------- */
+async function reloadEditingOrderItems() {
+    if (!currentEditingOrder || !currentEditingOrder.order.id) return;
+    try {
+        const orderRes = await fetch(`${API_BASE}sales-orders/${currentEditingOrder.order.id}`);
+        if (!orderRes.ok) throw new Error('Failed to reload order');
+        const order = await orderRes.json();
+        const items = order.items || [];
+        currentEditingOrder.items = items;
+        currentEditingOrder.originalItems = JSON.parse(JSON.stringify(items));
+        renderOrderEditor();
+        setupAutoCalculationListeners();
+        autoCalculateAllTotals();
+        
+        // Re-initialize keyboard navigation
+        if (isKeyboardNavigationActive) {
+            setTimeout(() => {
+                initializeKeyboardNavigation();
+            }, 100);
+        }
+    } catch (err) {
+        console.error(err);
+        showAlert('❌ Failed to refresh items', 'danger');
+    }
+}
+
+/* ---------------- adjust product stock ---------------- */
+async function adjustProductStock(productId, delta) {
+    const adjustmentKey = `adjust_${productId}_${delta}`;
+    if (stockAdjustmentsMade.has(adjustmentKey)) {
+        console.log(`Stock adjustment already made for product ${productId} with delta ${delta}`);
+        return;
+    }
+
+    const prodRes = await fetch(`${API_BASE}products/${productId}`);
+    if (!prodRes.ok) throw new Error('Failed fetching product to adjust stock');
+    const product = await prodRes.json();
+    const current = Number(product.stock_quantity || 0);
+    const newQty = current + Number(delta);
+    if (newQty < 0) throw new Error(`Stock cannot go below 0 for ${product.name}. Attempted ${newQty}.`);
+
+    const updateData = {
+        name: product.name || '',
+        sku: product.sku || '',
+        category_id: product.category_id || 0,
+        unit_id: product.unit_id || 0,
+        purchase_price: product.purchase_price ?? 0,
+        selling_price: product.selling_price ?? product.sale_price ?? product.price ?? 0,
+        stock_quantity: newQty,
+        allow_return: product.allow_return === undefined ? true : product.allow_return,
+        tax_percentage: product.tax_percentage ?? 0,
+        is_active: product.is_active === undefined ? true : product.is_active,
+        low_stock_threshold: product.low_stock_threshold ?? 0
+    };
+
+    const upd = await fetch(`${API_BASE}products/${productId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updateData)
+    });
+    
+    if (!upd.ok) {
+        const txt = await upd.text().catch(() => null);
+        console.error('Failed to update product stock:', txt);
+        throw new Error('Failed to update product stock');
+    }
+    
+    stockAdjustmentsMade.add(adjustmentKey);
+    const idx = products.findIndex(p => p.id === productId);
+    if (idx >= 0) products[idx].stock_quantity = newQty;
+}
+
+/* ---------------- show payment status confirmation ---------------- */
+function showPaymentStatusConfirmation() {
+    const grandTotal = parseFloat(document.getElementById('grandTotal')?.value || 0) || 0;
+    const paid = parseFloat(document.getElementById('paid')?.value || 0) || 0;
+    const remaining = parseFloat(document.getElementById('remaining')?.value || 0) || 0;
+    
+    let newStatus = 'pending';
+    if (remaining <= 0 && paid > 0) {
+        newStatus = 'paid';
+    } else if (paid > 0) {
+        newStatus = 'partial';
+    }
+    
+    document.getElementById('modalPaidAmount').textContent = fmt(paid);
+    document.getElementById('modalGrandTotal').textContent = fmt(grandTotal);
+    document.getElementById('modalRemainingAmount').textContent = fmt(remaining);
+    document.getElementById('modalNewStatus').textContent = newStatus;
+    document.getElementById('modalNewStatus').className = `fw-bold ${getPaymentStatusClass(newStatus)}`;
+    paymentStatusModal.show();
+}
+
+/* ---------------- Setup auto calculation listeners ---------------- */
+function setupAutoCalculationListeners() {
+    if (!autoCalculationEnabled) return;
+    
+    const discountInput = document.getElementById('discount');
+    const taxInput = document.getElementById('tax');
+    
+    if (discountInput) {
+        discountInput.addEventListener('input', () => { autoCalculateGrandTotal(); });
+        discountInput.addEventListener('change', () => { autoCalculateGrandTotal(); });
+    }
+    
+    if (taxInput) {
+        taxInput.addEventListener('input', () => { autoCalculateGrandTotal(); });
+        taxInput.addEventListener('change', () => { autoCalculateGrandTotal(); });
+    }
+    
+    const paidInput = document.getElementById('paid');
+    const additionalPaymentInput = document.getElementById('additionalPayment');
+    
+    if (paidInput) {
+        paidInput.addEventListener('input', () => {
+            const remainingInput = document.getElementById('remaining');
+            if (remainingInput) {
+                const grandTotal = parseFloat(document.getElementById('grandTotal')?.value || 0) || 0;
+                const paid = parseFloat(paidInput.value || 0) || 0;
+                const remaining = grandTotal - paid;
+                remainingInput.value = fmt(remaining);
+                highlightAutoCalculation(remainingInput);
+                updatePaymentStatusUI(remaining, paid);
+            }
+        });
+    }
+    
+    if (additionalPaymentInput) {
+        additionalPaymentInput.addEventListener('input', updatePaidAmount);
+    }
+    
+    document.addEventListener('input', function(e) {
+        if (e.target.classList.contains('qty-input') || e.target.classList.contains('price-input')) {
+            const row = e.target.closest('tr');
+            if (row) {
+                setTimeout(() => { recalcRowTotal(row); }, 100);
+            }
+        }
+    });
+}
+
+/* ---------------- ✅ FIXED: save order with product price updates ---------------- */
+document.getElementById('saveOrderBtn').addEventListener('click', async () => {
+    if (!currentEditingOrder) return;
+    
+    try {
+        setLoading(true);
+        
+        // Auto calculate all totals before saving
+        autoCalculateAllTotals();
+
+        // Get all updated values
+        const grandTotalValue = parseFloat(document.getElementById('grandTotal')?.value || 0) || 0;
+        const totalAmountValue = parseFloat(document.getElementById('totalAmount')?.value || 0) || 0;
+        const discountValue = parseFloat(document.getElementById('discount')?.value || 0) || 0;
+        const taxValue = parseFloat(document.getElementById('tax')?.value || 0) || 0;
+        const paidAmount = parseFloat(document.getElementById('paid')?.value || 0) || 0;
+        const additionalPayment = parseFloat(document.getElementById('additionalPayment')?.value || 0) || 0;
+        const remainingAmount = parseFloat(document.getElementById('remaining')?.value || 0) || 0;
+        const paymentMethod = document.getElementById('paymentMethod')?.value || null;
+        const paymentRef = document.getElementById('paymentRef')?.value || null;
+        const paymentStatus = calculatePaymentStatus(remainingAmount, paidAmount);
+
+        // ✅ STEP 1: First update any pending product prices
+        if (priceChangedProducts.size > 0) {
+            const updates = [];
+            for (const [productId, changeData] of priceChangedProducts.entries()) {
+                updates.push(updateProductPrice(productId, changeData.newPrice, changeData.productName));
+            }
+            
+            // Wait for all product updates to complete
+            await Promise.all(updates);
+        }
+
+        // ✅ STEP 2: Create/update order
+        const orderPayload = {
+            branch_id: currentEditingOrder.order.branch_id || 1,
+            customer_id: (document.getElementById('editorCustomer')?.value) ? Number(document.getElementById('editorCustomer').value) : null,
+            user_id: currentEditingOrder.order.user_id || 1,
+            order_date: document.getElementById('editorDate')?.value || new Date().toISOString(),
+            total_amount: totalAmountValue,
+            discount: discountValue,
+            tax_amount: taxValue,
+            grand_total: grandTotalValue,
+            payment_status: paymentStatus
+        };
+
+        let orderResult = null;
+        if (currentEditingOrder.order.id) {
+            // Update existing order
+            const res = await fetch(`${API_BASE}sales-orders/${currentEditingOrder.order.id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(orderPayload)
+            });
+            if (!res.ok) {
+                const error = await res.json().catch(() => ({detail: 'Unknown error'}));
+                throw new Error(`Order update failed: ${error.detail || 'Unknown error'}`);
+            }
+            orderResult = await res.json();
+        } else {
+            // Create new order
+            const res = await fetch(`${API_BASE}sales-orders/`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(orderPayload)
+            });
+            if (!res.ok) {
+                const txt = await res.text().catch(() => null);
+                console.error('create order failed:', txt);
+                throw new Error('Order creation failed');
+            }
+            orderResult = await res.json();
+            currentEditingOrder.order.id = orderResult.id;
+        }
+        
+        const salesOrderId = orderResult.id;
+        
+        // ✅ STEP 3: Handle items
+        const tbody = document.getElementById('itemsTbody');
+        const rows = tbody ? Array.from(tbody.querySelectorAll('tr')) : [];
+        
+        for (const r of rows) {
+            const prodName = (r.querySelector('.prod-input')?.value || '').trim();
+            const product = findProductByNameCaseInsensitive(prodName);
+            if (!product) {
+                showAlert(`Invalid product name in a row: "${prodName}" — please correct it.`, 'danger');
+                setLoading(false);
+                return;
+            }
+            
+            const qty = parseFloat((r.querySelector('.qty-input')?.value || '0').toString().replace(/[^\d.\-]/g, '')) || 0;
+            const price = parseFloat((r.querySelector('.price-input')?.value || '0').toString().replace(/[^\d.\-]/g, '')) || 0;
+            const total = qty * price;
+            const itemId = r.dataset.id || null;
+            
+            const itemPayload = {
+                sales_order_id: salesOrderId,
+                product_id: product.id,
+                unit_id: 1,
+                quantity: qty,
+                unit_price: price,
+                total_price: total
+            };
+            
+            if (itemId) {
+                // Update existing item
+                await fetch(`${API_BASE}sales-order-items/${itemId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(itemPayload)
+                });
+            } else {
+                // Create new item
+                await fetch(`${API_BASE}sales-order-items/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(itemPayload)
+                });
+            }
+        }
+        
+        // ✅ STEP 4: Create payment for additional amount
+        if (additionalPayment > 0) {
+            const payPayload = {
+                sales_order_id: salesOrderId,
+                payment_method: paymentMethod || 'cash',
+                amount: additionalPayment,
+                reference_no: paymentRef,
+                payment_date: new Date().toISOString()
+            };
+            await fetch(`${API_BASE}sales-payments/`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payPayload)
+            });
+        }
+
+        // ✅ STEP 5: Refresh data and close modal
+        await loadMasterData();
+        setLoading(false);
+        
+        const modal = bootstrap.Modal.getInstance(document.getElementById('viewOrderModal'));
+        if (modal) modal.hide();
+        
+        // Cleanup keyboard navigation
+        cleanupKeyboardNavigation();
+        
+        let successMessage = `✅ Order saved successfully! Grand Total: ${fmt(grandTotalValue)}, Payment Status: ${paymentStatus}`;
+        if (priceChangedProducts.size > 0) {
+            successMessage += ` and ${priceChangedProducts.size} product price(s) updated`;
+        }
+        
+        showAlert(successMessage, 'success');
+        renderTable();
+        renderPagination();
+        
+    } catch (err) {
+        console.error(err);
+        setLoading(false);
+        showAlert('❌ Save failed: ' + (err.message || err), 'danger');
+    }
+});
+
+// Confirm payment update button handler
+document.getElementById('confirmPaymentUpdate').addEventListener('click', async () => {
+    paymentStatusModal.hide();
+    document.getElementById('saveOrderBtn').click();
+});
+
+// Confirm delete button handler
+document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+    await deleteOrder();
+});
+
+// View Order Modal events for keyboard navigation
+document.getElementById('viewOrderModal').addEventListener('shown.bs.modal', function () {
+    // Add keyboard event listener when modal is shown
+    document.addEventListener('keydown', handleKeyboardNavigation);
+});
+
+document.getElementById('viewOrderModal').addEventListener('hidden.bs.modal', function () {
+    // Remove keyboard event listener when modal is hidden
+    document.removeEventListener('keydown', handleKeyboardNavigation);
+    
+    // Cleanup keyboard navigation
+    cleanupKeyboardNavigation();
+});
+
+/* ---------------- UI controls ---------------- */
+document.getElementById('searchInput').addEventListener('input', () => {
+    currentPage = 1;
+    renderTable();
+    renderPagination();
+});
+
+document.getElementById('rowsPerPage').addEventListener('change', (e) => {
+    rowsPerPage = parseInt(e.target.value);
+    currentPage = 1;
+    renderTable();
+    renderPagination();
+});
+
+document.getElementById('refreshBtn').addEventListener('click', () => loadDataAndRender());
+document.getElementById('btn-refresh').addEventListener('click', () => loadDataAndRender());
+document.getElementById('btn-new').addEventListener('click', () => openOrderModal());
+
+/* ---------------- init ---------------- */
+window.addEventListener('DOMContentLoaded', async () => {
+    await loadDataAndRender();
+});
+</script>
+</body>
+</html>

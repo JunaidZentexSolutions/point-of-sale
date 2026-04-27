@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POS System - Login</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Custom CSS -->
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .login-container {
+            max-width: 400px;
+            width: 100%;
+            animation: fadeIn 0.5s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+        
+        .card-header {
+            background: linear-gradient(to right, #4a6ee0, #6a11cb);
+            color: white;
+            text-align: center;
+            padding: 30px 20px;
+            border-bottom: 0;
+        }
+        
+        .card-body {
+            padding: 30px;
+        }
+        
+        .logo {
+            font-size: 2.5rem;
+            margin-bottom: 15px;
+            display: block;
+        }
+        
+        .form-control {
+            border-radius: 8px;
+            padding: 12px 15px;
+            border: 1px solid #e0e0e0;
+            transition: all 0.3s;
+        }
+        
+        .form-control:focus {
+            border-color: #4a6ee0;
+            box-shadow: 0 0 0 0.25rem rgba(74, 110, 224, 0.25);
+        }
+        
+        .input-group-text {
+            background-color: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            border-right: 0;
+        }
+        
+        .btn-login {
+            background: linear-gradient(to right, #4a6ee0, #6a11cb);
+            border: none;
+            border-radius: 8px;
+            padding: 12px;
+            font-weight: 600;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        
+        .btn-login:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(74, 110, 224, 0.4);
+        }
+        
+        .btn-login:active {
+            transform: translateY(0);
+        }
+        
+        .form-label {
+            font-weight: 500;
+            color: #333;
+            margin-bottom: 8px;
+        }
+        
+        .alert {
+            border-radius: 8px;
+            padding: 12px 15px;
+            margin-bottom: 20px;
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateY(-10px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        .password-toggle {
+            cursor: pointer;
+            color: #6c757d;
+            transition: color 0.3s;
+        }
+        
+        .password-toggle:hover {
+            color: #4a6ee0;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .login-footer {
+            text-align: center;
+            margin-top: 20px;
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+        
+        .login-footer a {
+            color: #4a6ee0;
+            text-decoration: none;
+        }
+        
+        .login-footer a:hover {
+            text-decoration: underline;
+        }
+        
+        /* Responsive Design */
+        @media (max-width: 576px) {
+            .login-container {
+                padding: 15px;
+            }
+            
+            .card-body {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="login-container">
+    <div class="card">
+        <div class="card-header">
+            <i class="bi bi-shop logo"></i>
+            <h3 class="mb-0">POS Retail System</h3>
+            <p class="mb-0 mt-2">Sign in to your account</p>
+        </div>
+        
+        <div class="card-body">
+            <!-- Alert Message Container -->
+            <div id="messageContainer"></div>
+            
+            <!-- Login Form -->
+            <form id="loginForm">
+                <!-- Email Field -->
+                <div class="mb-4">
+                    <label for="email" class="form-label">Email Address</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                        <input type="email" 
+                               class="form-control" 
+                               id="email" 
+                               placeholder="Enter your email" 
+                               required
+                               autocomplete="email">
+                    </div>
+                    <div class="form-text">Enter your registered email address</div>
+                </div>
+
+                <!-- Password Field -->
+                <div class="mb-4">
+                    <label for="password" class="form-label">Password</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                        <input type="password" 
+                               class="form-control" 
+                               id="password" 
+                               placeholder="Enter your password" 
+                               required
+                               autocomplete="current-password">
+                        <span class="input-group-text password-toggle" id="togglePassword">
+                            <i class="bi bi-eye"></i>
+                        </span>
+                    </div>
+                    <div class="form-text">Enter your secure password</div>
+                </div>
+
+                <!-- Remember Me Checkbox -->
+                <div class="mb-4 form-check">
+                    <input type="checkbox" class="form-check-input" id="rememberMe">
+                    <label class="form-check-label" for="rememberMe">Remember me</label>
+                </div>
+
+                <!-- Submit Button -->
+                <div class="d-grid gap-2">
+                    <button type="submit" class="btn btn-login text-white" id="loginBtn">
+                        <span id="loginText">Login</span>
+                        <span id="loadingSpinner" style="display: none;">
+                            <span class="loading"></span> Authenticating...
+                        </span>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Footer Links -->
+            <div class="login-footer mt-4">
+                <p class="mb-2">
+                    <a href="#" id="forgotPassword">Forgot password?</a>
+                </p>
+                <p class="mb-0">
+                    Don't have an account? 
+                    <a href="#" id="registerLink">Register here</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bootstrap JS Bundle -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- Custom JavaScript -->
+<script>
+    // ==================== Configuration ====================
+    const API_BASE = "http://127.0.0.1:8000";
+    let isLoggingIn = false;
+
+
+
+
+
+
+    
+    // ==================== DOM Elements ====================
+    const loginForm = document.getElementById("loginForm");
+    const emailInput = document.getElementById("email");
+    const passwordInput = document.getElementById("password");
+    const togglePassword = document.getElementById("togglePassword");
+    const loginBtn = document.getElementById("loginBtn");
+    const loginText = document.getElementById("loginText");
+    const loadingSpinner = document.getElementById("loadingSpinner");
+    const messageContainer = document.getElementById("messageContainer");
+    const forgotPasswordLink = document.getElementById("forgotPassword");
+    const registerLink = document.getElementById("registerLink");
+
+    // ==================== Helper Functions ====================
+
+    // Show Alert Message
+    function showAlert(message, type = "success", duration = 5000) {
+        // Clear existing alerts
+        messageContainer.innerHTML = "";
+        
+        // Create alert element
+        const alertDiv = document.createElement("div");
+        alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+        alertDiv.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        messageContainer.appendChild(alertDiv);
+        
+        // Auto remove after duration
+        if (duration > 0) {
+            setTimeout(() => {
+                if (alertDiv.parentNode) {
+                    alertDiv.remove();
+                }
+            }, duration);
+        }
+        
+        return alertDiv;
+    }
+
+    // Toggle Password Visibility
+    function setupPasswordToggle() {
+        togglePassword.addEventListener("click", function() {
+            const type = passwordInput.getAttribute("type") === "password" ? "text" : "password";
+            passwordInput.setAttribute("type", type);
+            
+            // Toggle icon
+            const icon = this.querySelector("i");
+            icon.className = type === "password" ? "bi bi-eye" : "bi bi-eye-slash";
+        });
+    }
+
+    // Show Loading State
+    function showLoading() {
+        isLoggingIn = true;
+        loginText.style.display = "none";
+        loadingSpinner.style.display = "inline";
+        loginBtn.disabled = true;
+    }
+
+    // Hide Loading State
+    function hideLoading() {
+        isLoggingIn = false;
+        loginText.style.display = "inline";
+        loadingSpinner.style.display = "none";
+        loginBtn.disabled = false;
+    }
+
+    // Save Credentials to Local Storage
+    function saveCredentials(email, password, remember) {
+        if (remember) {
+            localStorage.setItem('pos_email', email);
+            localStorage.setItem('pos_password', password);
+            localStorage.setItem('pos_remember', 'true');
+        } else {
+            localStorage.removeItem('pos_email');
+            localStorage.removeItem('pos_password');
+            localStorage.removeItem('pos_remember');
+        }
+    }
+
+    // Load Saved Credentials
+    function loadCredentials() {
+        const remember = localStorage.getItem('pos_remember');
+        if (remember === 'true') {
+            const savedEmail = localStorage.getItem('pos_email');
+            const savedPassword = localStorage.getItem('pos_password');
+            
+            if (savedEmail) emailInput.value = savedEmail;
+            if (savedPassword) passwordInput.value = savedPassword;
+            document.getElementById('rememberMe').checked = true;
+        }
+    }
+
+    // Validate Email Format
+    function isValidEmail(email) {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        return emailRegex.test(email);
+    }
+
+    // Handle Successful Login
+    function handleSuccessfulLogin(response) {
+        // Save token to localStorage
+        localStorage.setItem('access_token', response.access_token);
+        localStorage.setItem('token_type', response.token_type);
+        const permissions = response.user.permissions;
+        localStorage.setItem("permissions", JSON.stringify(permissions));
+        // Show success message
+        showAlert("Login successful! Redirecting to dashboard...", "success");
+        
+        // Redirect to dashboard after 1.5 seconds
+         setTimeout(() => {
+             window.location.href = "pos_users.html";
+         }, 1500);
+    }
+
+    // ==================== Main Login Function ====================
+    async function handleLogin(event) {
+        event.preventDefault();
+        
+        // Prevent multiple simultaneous login attempts
+        if (isLoggingIn) return;
+        
+        // Get form values
+        const email = emailInput.value.trim();
+        const password = passwordInput.value;
+        const rememberMe = document.getElementById('rememberMe').checked;
+        
+        // Validation
+        if (!email || !password) {
+            showAlert("Please enter both email and password", "danger");
+            return;
+        }
+        
+        if (!isValidEmail(email)) {
+            showAlert("Please enter a valid email address", "danger");
+            return;
+        }
+        
+        // Show loading state
+        showLoading();
+        
+        try {
+            // Make API request
+            const response = await fetch(`${API_BASE}/auth/login`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    email: email,
+                    password: password
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (response.ok) {
+                // Login successful
+                saveCredentials(email, password, rememberMe);
+                handleSuccessfulLogin(data);
+            } else {
+                // Login failed
+                showAlert(data.detail || "Login failed. Please check your credentials.", "danger");
+                hideLoading();
+            }
+            
+        } catch (error) {
+            // Network or server error
+            showAlert(`Network error: ${error.message}. Please check if server is running.`, "danger");
+            hideLoading();
+        }
+    }
+
+    // ==================== Event Listeners ====================
+
+    // Form Submit
+    loginForm.addEventListener("submit", handleLogin);
+
+    // Forgot Password Link
+    forgotPasswordLink.addEventListener("click", function(e) {
+        e.preventDefault();
+        showAlert("Please contact system administrator to reset your password.", "info");
+    });
+
+    // Register Link
+    registerLink.addEventListener("click", function(e) {
+        e.preventDefault();
+        showAlert("User registration is currently disabled. Please contact administrator.", "warning");
+    });
+
+    // Enter key submits form
+    document.addEventListener("keydown", function(e) {
+        if (e.key === "Enter" && !isLoggingIn) {
+            if (document.activeElement === emailInput || document.activeElement === passwordInput) {
+                loginForm.requestSubmit();
+            }
+        }
+    });
+
+    // ==================== Initialize ====================
+
+    // Setup on page load
+    document.addEventListener("DOMContentLoaded", function() {
+        setupPasswordToggle();
+        loadCredentials();
+        
+        // Auto-focus email field
+        setTimeout(() => {
+            if (!emailInput.value) {
+                emailInput.focus();
+            }
+        }, 100);
+    });
+
+    // ==================== Debug Helper ====================
+    // Uncomment to test with sample credentials
+    /*
+    function fillSampleCredentials() {
+        emailInput.value = "admin@example.com";
+        passwordInput.value = "admin123";
+        document.getElementById('rememberMe').checked = true;
+    }
+    
+    // Add this button to HTML for testing:
+    // <button onclick="fillSampleCredentials()" class="btn btn-sm btn-outline-secondary mb-3">Fill Test Credentials</button>
+    */
+</script>
+
+</body>
+</html>

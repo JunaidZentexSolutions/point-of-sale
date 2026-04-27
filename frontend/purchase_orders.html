@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>POS — Purchase Orders</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+<style>
+body { background:#f5f6fa; font-family:"Segoe UI",sans-serif; overflow-x:hidden; margin:0; }
+
+
+
+body { background:#f5f6fa; font-family:"Segoe UI",sans-serif; overflow-x:hidden; margin:0; }
+
+/* === VERTICAL SCROLLABLE SIDEBAR === */
+/* Sidebar */
+/* ================= SIDEBAR ================= */
+
+#sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 100vh;
+  background: #0d6efd;
+  color: #fff;
+  z-index: 1100; /* 👈 force above everything */
+  display: flex;
+  flex-direction: column;
+  transform: translateX(0);
+  transition: transform .35s ease;
+  overflow: hidden; /* 👈 IMPORTANT */
+}
+
+/* Sidebar header */
+#sidebar .sidebar-header {
+  padding: 1rem;
+  font-weight: bold;
+  text-align: center;
+  border-bottom: 1px solid rgba(255,255,255,.2);
+  flex-shrink: 0;
+}
+
+/* Nav container */
+#sidebar .nav-wrapper {
+  flex: 1;
+  overflow-y: auto;   /* 👈 allow scroll */
+  padding: .5rem 0;
+}
+
+/* Nav links */
+#sidebar .nav-link {
+  color: #fff;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  font-size: .95rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+#sidebar .nav-link:hover,
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.2);
+
+}
+
+/* ================= MOBILE / MD ================= */
+
+@media (max-width: 992px) {
+  #sidebar {
+    transform: translateX(0); /* HIDDEN */
+  }
+
+  #sidebar.show {
+    transform: translateX(-100%);     /* SHOW */
+  }
+}
+
+/* ================= OVERLAY ================= */
+
+#sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.35);
+  z-index: 1040;
+}
+
+#sidebar.show ~ #sidebar-overlay {
+  display: block;
+}
+
+/* ================= MAIN CONTENT ================= */
+
+#main-content {
+  margin-left: 240px;
+  transition: margin-left .35s ease;
+}
+
+@media (max-width: 992px) {
+  #main-content {
+    margin-left: 0;
+  }
+}
+
+/* Navbar */
+.navbar { background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.1); position:sticky; top:0; z-index:1030; flex-wrap:wrap; }
+#navbar-actions { display:flex; align-items:center; gap:8px; margin-left:auto; }
+#sidebarToggle { display:none; }
+@media(max-width:992px){ #sidebarToggle { display:inline-flex !important; order:1; } }
+/* Active Link Styling */
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.3);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  font-weight: 600;
+  position: relative;
+}
+
+#sidebar .nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 60%;
+  background: white;
+  border-radius: 0 2px 2px 0;
+}
+
+/* Hover effect for all links */
+#sidebar .nav-link:hover {
+  background: rgba(255,255,255,.2);
+ 
+}
+/* Cards + table */
+.card { border:none; border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,.08); }
+.table thead th { background:#dbe9ff; font-weight:900; font-family:"Segoe UI",sans-serif; font-size:0.9rem; color:#0d3a66; }
+.alert { border-radius:8px; font-size:0.875rem; }
+
+/* Table controls */
+.table-controls { display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-top:10px; margin-bottom:0.5rem; }
+#searchInput { width:200px; font-size:0.875rem; }
+#rowsPerPage { width:80px; font-size:0.875rem; }
+
+/* Pagination bottom-right */
+.pagination { justify-content:flex-end; margin-top:0; }
+.pagination .page-item.active .page-link { background-color:#0d6efd; border-color:#0d6efd; color:#fff; }
+.pagination .page-link { color:#0d6efd; }
+
+/* Buttons */
+.btn-refresh { font-size:0.875rem; padding:.25rem .5rem; }
+
+/* Loader */
+#overlayLoader{ 
+  position:fixed; 
+  inset:0; 
+  background:rgba(255,255,255,0.85); 
+  display:none; 
+  align-items:center; 
+  justify-content:center; 
+  z-index:9999; 
+  backdrop-filter: blur(2px);
+}
+
+/* Status badges */
+.badge { font-size: 0.75rem; padding: 0.4em 0.6em; }
+.bg-success { background-color: #198754 !important; }
+.bg-warning { background-color: #ffc107 !important; color: #000 !important; }
+.bg-secondary { background-color: #6c757d !important; }
+
+/* Action buttons */
+.btn-action { padding: 0.25rem 0.5rem; font-size: 0.875rem; }
+
+/* Empty state */
+.empty-state { padding: 3rem 1rem; text-align: center; color: #6c757d; }
+.empty-state i { font-size: 3rem; margin-bottom: 1rem; opacity: 0.5; }
+
+/* Responsive improvements */
+@media (max-width: 768px) {
+  .table-controls { flex-direction: column; align-items: stretch; }
+  #searchInput { width: 100%; margin-bottom: 0.5rem; }
+  .card-body { padding: 1rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div id="sidebar"></div>
+<div id="sidebar-overlay"></div>
+
+<!-- Main Content -->
+<div id="main-content">
+  <nav class="navbar px-3 d-flex align-items-center">
+    <span class="navbar-brand fw-bold">Purchase Orders</span>
+    <div id="navbar-actions">
+      <button class="btn btn-outline-primary btn-refresh" id="btn-refresh">
+        <i class="bi bi-arrow-clockwise"></i> Refresh
+      </button>
+      <button id="sidebarToggle" class="btn btn-outline-primary">
+        <i class="bi bi-list"></i>
+      </button>
+    </div>
+  </nav>
+
+  <main class="container py-4">
+    <div id="alert-placeholder"></div>
+
+    <div class="card">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="card-title mb-0">All Purchase Orders</h5>
+          <span class="badge bg-primary" id="totalOrders">0 orders</span>
+        </div>
+
+        <!-- Top-right controls -->
+        <div class="table-controls">
+          <input type="text" id="searchInput" class="form-control form-control-sm" 
+                 placeholder="Search by ID, Supplier, Date or Status">
+          <select id="rowsPerPage" class="form-select" style="width:100px;">
+  <option value="10" selected>10</option>
+  <option value="50">50</option>
+  <option value="100">100</option>
+  <option value="250">250</option>
+  <option value="500">500</option>
+  <option value="750">750</option>
+  <option value="1000">1000</option>
+</select>
+        </div>
+
+        <div class="table-responsive mt-2">
+          <table class="table table-hover align-middle">
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Supplier</th>
+                <th>Date</th>
+                <th>Total</th>
+                <th>Paid</th>
+                <th>Remaining</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="purchases-tbody">
+              <tr>
+                <td colspan="8" class="text-center text-muted py-4">
+                  <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                  Loading purchase orders...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Bottom-right pagination -->
+        <div class="d-flex justify-content-between align-items-center mt-3">
+          <small class="text-muted" id="pageInfo">Showing 0 of 0 orders</small>
+          <nav><ul class="pagination" id="pagination"></ul></nav>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Loader Overlay -->
+<div id="overlayLoader">
+  <div class="text-center">
+    <div class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem;" role="status">
+      <span class="visually-hidden">Loading...</span>
+    </div>
+    <p class="text-muted">Processing your request...</p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="assests/config.js"></script>
+<script>
+
+
+const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+if (!permissions.includes("users_view")) {
+    window.location.href = "unauthorized.html";
+}
+
+
+fetch('sidebar.html')
+    .then(response => response.text())
+    .then(data => {
+        document.getElementById('sidebar').innerHTML = data;
+
+        // 🔐 PERMISSION LOGIC (IMPORTANT)
+        const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+        document.querySelectorAll("#sidebar [data-permission]").forEach(item => {
+            const requiredPermission = item.getAttribute("data-permission");
+
+            if (!permissions.includes(requiredPermission)) {
+                item.style.display = "none";
+            }
+        });
+    })
+    .catch(error => console.error('Sidebar load error:', error));
+
+
+
+// Function to set active link based on current page
+function setActiveSidebarLink() {
+  // Get current page filename
+  const currentPage = window.location.pathname.split('/').pop();
+  
+  const navLinks = document.querySelectorAll('#sidebar .nav-link');
+  
+  navLinks.forEach(link => {
+    const linkHref = link.getAttribute('href');
+    
+    // Check if current page matches link href
+    if (linkHref === currentPage) {
+      link.classList.add('active');
+    } else {
+      link.classList.remove('active');
+    }
+  });
+}
+
+// Use this code after sidebar is loaded
+fetch('sidebar.html')
+  .then(response => response.text())
+  .then(data => {
+    document.getElementById('sidebar').innerHTML = data;
+    
+    // Set active link after sidebar is loaded
+    setTimeout(setActiveSidebarLink, 100);
+  })
+  .catch(error => {
+    console.error('Sidebar load error:', error);
+  });
+
+
+
+
+
+    
+//const API_BASE = "http://127.0.0.1:8000/";
+const tbody = document.getElementById("purchases-tbody");
+const alertPlaceholder = document.getElementById("alert-placeholder");
+const sidebar = document.getElementById("sidebar");
+const sidebarToggle = document.getElementById("sidebarToggle");
+const sidebarOverlay = document.getElementById("sidebar-overlay");
+const btnRefresh = document.getElementById("btn-refresh");
+const searchInput = document.getElementById("searchInput");
+const rowsPerPageSelect = document.getElementById("rowsPerPage");
+const pagination = document.getElementById("pagination");
+const overlayLoader = document.getElementById("overlayLoader");
+const totalOrders = document.getElementById("totalOrders");
+const pageInfo = document.getElementById("pageInfo");
+
+let purchases = [];
+let suppliers = [];
+let payments = [];
+let currentPage = 1;
+let rowsPerPage = +rowsPerPageSelect.value;
+
+// Sidebar functionality
+sidebarToggle.onclick = () => sidebar.classList.toggle("show");
+sidebarOverlay.onclick = () => sidebar.classList.remove("show");
+
+// Loading state management
+function setLoading(show) {
+  overlayLoader.style.display = show ? 'flex' : 'none';
+  btnRefresh.disabled = show;
+}
+
+// Alert system
+function showAlert(msg, type = "success", time = 4000) {
+  const el = document.createElement("div");
+  el.innerHTML = `
+    <div class="alert alert-${type} alert-dismissible fade show">
+      <div class="d-flex align-items-center">
+        <i class="bi ${type === 'success' ? 'bi-check-circle-fill' : type === 'warning' ? 'bi-exclamation-triangle-fill' : 'bi-x-circle-fill'} me-2"></i>
+        <span>${msg}</span>
+      </div>
+      <button class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  `;
+  alertPlaceholder.prepend(el);
+  if (time) setTimeout(() => {
+    if (el.parentElement) el.remove();
+  }, time);
+}
+
+// Data loading
+async function loadAllData() {
+  try {
+    setLoading(true);
+    const [supRes, payRes, purRes] = await Promise.all([
+      fetch(`${API_BASE}suppliers`),
+      fetch(`${API_BASE}purchase-payments`),
+      fetch(`${API_BASE}purchase-orders`)
+    ]);
+    
+    if (!supRes.ok) throw new Error('Failed to fetch suppliers');
+    if (!payRes.ok) throw new Error('Failed to fetch payments');
+    if (!purRes.ok) throw new Error('Failed to fetch purchase orders');
+    
+    suppliers = await supRes.json();
+    payments = await payRes.json();
+    purchases = await purRes.json();
+    
+    currentPage = 1;
+    renderPurchases();
+    
+  } catch (err) {
+    console.error('Load data error:', err);
+    showAlert("Failed to load data. Please check your connection.", "danger");
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8" class="text-center text-danger py-4">
+          <i class="bi bi-exclamation-triangle me-2"></i>
+          Failed to load data. Please try refreshing.
+        </td>
+      </tr>
+    `;
+  } finally {
+    setLoading(false);
+  }
+}
+
+// Render purchase orders table
+function renderPurchases() {
+  const term = searchInput.value.toLowerCase();
+  
+  // Filter purchases based on search term
+  const filtered = purchases.filter(p => {
+    const supplier = suppliers.find(s => s.id === p.supplier_id)?.name.toLowerCase() || "";
+    const total = parseFloat(p.total_amount || 0);
+    const paid = payments.filter(pay => pay.purchase_order_id === p.id)
+      .reduce((sum, pay) => sum + parseFloat(pay.amount_paid || 0), 0);
+    const remaining = total - paid;
+    const status = remaining < 0 ? "extra pay" : remaining === 0 ? "completed" : "pending";
+    
+    return p.id.toString().includes(term) || 
+           supplier.includes(term) || 
+           status.includes(term) ||
+           (p.purchase_date && p.purchase_date.includes(term));
+  });
+  
+  // Update total orders count
+  totalOrders.textContent = `${filtered.length} order${filtered.length !== 1 ? 's' : ''}`;
+  
+  // Pagination calculations
+  const totalPages = Math.ceil(filtered.length / rowsPerPage);
+  if (currentPage > totalPages) currentPage = totalPages || 1;
+  const start = (currentPage - 1) * rowsPerPage;
+  const end = start + rowsPerPage;
+  const currentItems = filtered.slice(start, end);
+  
+  // Update page info
+  pageInfo.textContent = `Showing ${start + 1}-${Math.min(end, filtered.length)} of ${filtered.length} orders`;
+  
+  // Render table rows
+  tbody.innerHTML = "";
+  
+  if (filtered.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8" class="text-center py-5">
+          <div class="empty-state">
+            <i class="bi bi-inbox"></i>
+            <h6 class="mt-2">No purchase orders found</h6>
+            <p class="text-muted mb-0">${searchInput.value ? 'Try adjusting your search' : 'No purchase orders have been created yet'}</p>
+          </div>
+        </td>
+      </tr>
+    `;
+  } else {
+    currentItems.forEach(p => {
+      const supplier = suppliers.find(s => s.id === p.supplier_id)?.name || `Supplier #${p.supplier_id}`;
+      const total = parseFloat(p.total_amount || 0);
+      const paid = payments.filter(pay => pay.purchase_order_id === p.id)
+        .reduce((sum, pay) => sum + parseFloat(pay.amount_paid || 0), 0);
+      const remaining = total - paid;
+      const status = remaining < 0 ? "extra pay" : remaining === 0 ? "completed" : "pending";
+      const badgeClass = status === "completed" ? "bg-success" : 
+                         status === "pending" ? "bg-warning" : "bg-secondary";
+      const statusIcon = status === "completed" ? "bi-check-circle" : 
+                         status === "pending" ? "bi-clock" : "bi-coin";
+
+      tbody.innerHTML += `
+        <tr>
+          <td><strong>#${p.id}</strong></td>
+          <td>${supplier}</td>
+          <td>${p.purchase_date || 'N/A'}</td>
+          <td><strong>Rs ${total.toLocaleString()}</strong></td>
+          <td>Rs ${paid.toLocaleString()}</td>
+          <td class="${remaining > 0 ? 'text-warning' : remaining < 0 ? 'text-info' : ''}">
+            <strong>Rs ${remaining.toLocaleString()}</strong>
+          </td>
+          <td>
+            <span class="badge ${badgeClass}">
+              <i class="bi ${statusIcon} me-1"></i>${status}
+            </span>
+          </td>
+          <td>
+            <button class="btn btn-sm btn-outline-danger btn-action" 
+                    onclick="deleteOrder(${p.id})" 
+                    title="Delete Order"
+                    ${status === 'completed' ? 'disabled' : ''}>
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
+        </tr>`;
+    });
+  }
+
+  // Render pagination
+  renderPagination(totalPages);
+}
+
+// Render pagination controls
+function renderPagination(totalPages) {
+  pagination.innerHTML = "";
+  
+  if (totalPages <= 1) return;
+  
+  // Previous button
+  const prevLi = document.createElement("li");
+  prevLi.className = `page-item ${currentPage === 1 ? 'disabled' : ''}`;
+  prevLi.innerHTML = `<a class="page-link" href="#"><i class="bi bi-chevron-left"></i></a>`;
+  prevLi.querySelector("a").addEventListener("click", e => {
+    e.preventDefault();
+    if (currentPage > 1) {
+      currentPage--;
+      renderPurchases();
+    }
+  });
+  pagination.appendChild(prevLi);
+  
+  // Page numbers
+  for (let i = 1; i <= totalPages; i++) {
+    const li = document.createElement("li");
+    li.className = `page-item ${i === currentPage ? 'active' : ''}`;
+    li.innerHTML = `<a class="page-link" href="#">${i}</a>`;
+    li.querySelector("a").addEventListener("click", e => {
+      e.preventDefault();
+      currentPage = i;
+      renderPurchases();
+    });
+    pagination.appendChild(li);
+  }
+  
+  // Next button
+  const nextLi = document.createElement("li");
+  nextLi.className = `page-item ${currentPage === totalPages ? 'disabled' : ''}`;
+  nextLi.innerHTML = `<a class="page-link" href="#"><i class="bi bi-chevron-right"></i></a>`;
+  nextLi.querySelector("a").addEventListener("click", e => {
+    e.preventDefault();
+    if (currentPage < totalPages) {
+      currentPage++;
+      renderPurchases();
+    }
+  });
+  pagination.appendChild(nextLi);
+}
+
+// Delete purchase order
+async function deleteOrder(id) {
+  const order = purchases.find(p => p.id === id);
+  if (!order) return;
+  
+  const supplier = suppliers.find(s => s.id === order.supplier_id)?.name || `Order #${id}`;
+  
+  if (!confirm(`Are you sure you want to delete Purchase Order #${id}?\n\nSupplier: ${supplier}\nTotal: Rs ${parseFloat(order.total_amount || 0).toLocaleString()}\n\n⚠️ This will also:\n• Delete all related items and payments\n• Decrease product quantities in stock\n\nThis action cannot be undone.`)) {
+    return;
+  }
+  
+  try {
+    setLoading(true);
+    const res = await fetch(`${API_BASE}purchase-orders/${id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" }
+    });
+    
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || `Delete failed with status ${res.status}`);
+    }
+    
+    const result = await res.json();
+    showAlert(result.message || `Purchase Order #${id} deleted successfully - Product quantities have been updated`, "success");
+    await loadAllData();
+    
+  } catch (err) {
+    console.error('Delete error:', err);
+    showAlert(err.message || "Failed to delete purchase order. Please try again.", "danger");
+  } finally {
+    setLoading(false);
+  }
+}
+
+// Event Listeners
+btnRefresh.onclick = loadAllData;
+
+searchInput.addEventListener("input", () => {
+  currentPage = 1;
+  renderPurchases();
+});
+
+rowsPerPageSelect.addEventListener("change", () => {
+  rowsPerPage = +rowsPerPageSelect.value;
+  currentPage = 1;
+  renderPurchases();
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'F5' || (e.ctrlKey && e.key === 'r')) {
+    e.preventDefault();
+    loadAllData();
+  }
+});
+
+// Initialize application
+document.addEventListener('DOMContentLoaded', () => {
+  loadAllData();
+});
+</script>
+</body>
+</html>

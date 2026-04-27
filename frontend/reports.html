@@ -1,0 +1,4251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>POS — Reports</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
+
+<style>
+/* ALL YOUR EXISTING STYLES - NO CHANGES */
+body { background:#f5f6fa; font-family:"Segoe UI",sans-serif; overflow-x:hidden; margin:0; }
+
+/* === VERTICAL SCROLLABLE SIDEBAR === */
+/* Sidebar */
+/* ================= SIDEBAR ================= */
+
+#sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 100vh;
+  background: #0d6efd;
+  color: #fff;
+  z-index: 1100; /* 👈 force above everything */
+  display: flex;
+  flex-direction: column;
+  transform: translateX(0);
+  transition: transform .35s ease;
+  overflow: hidden; /* 👈 IMPORTANT */
+}
+
+/* Sidebar header */
+#sidebar .sidebar-header {
+  padding: 1rem;
+  font-weight: bold;
+  text-align: center;
+  border-bottom: 1px solid rgba(255,255,255,.2);
+  flex-shrink: 0;
+}
+
+/* Nav container */
+#sidebar .nav-wrapper {
+  flex: 1;
+  overflow-y: auto;   /* 👈 allow scroll */
+  padding: .5rem 0;
+}
+
+/* Nav links */
+#sidebar .nav-link {
+  color: #fff;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  font-size: .95rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+#sidebar .nav-link:hover,
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.2);
+  
+}
+
+/* ================= MOBILE / MD ================= */
+
+@media (max-width: 992px) {
+  #sidebar {
+    transform: translateX(0); /* HIDDEN */
+  }
+
+  #sidebar.show {
+    transform: translateX(-100%);     /* SHOW */
+  }
+}
+
+/* ================= OVERLAY ================= */
+
+#sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.35);
+  z-index: 1040;
+}
+
+#sidebar.show ~ #sidebar-overlay {
+  display: block;
+}
+
+/* ================= MAIN CONTENT ================= */
+
+#main-content {
+  margin-left: 240px;
+  transition: margin-left .35s ease;
+}
+
+@media (max-width: 992px) {
+  #main-content {
+    margin-left: 0;
+  }
+}
+
+/* === NAVBAR === */
+.navbar { background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.1); position:sticky; top:0; z-index:1030; flex-wrap:wrap; font-family:"Segoe UI",sans-serif; }
+#top-actions { display:flex; align-items:center; gap:8px; margin-left:auto; }
+#sidebarToggle { display:none; }
+@media(max-width:992px){ #sidebarToggle { display:inline-flex !important; order:1; margin-left:5px; } }
+/* Active Link Styling */
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.3);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  font-weight: 600;
+  position: relative;
+}
+
+#sidebar .nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 60%;
+  background: white;
+  border-radius: 0 2px 2px 0;
+}
+
+/* Hover effect for all links */
+#sidebar .nav-link:hover {
+  background: rgba(255,255,255,.2);
+  
+}
+/* === CARDS + TABLE === */
+.card { border:none; border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,.08); }
+.card h4 { font-family:"Segoe UI",sans-serif; font-weight:600; font-size:1.125rem; color:#0d3a66; }
+.table thead th { background:#dbe9ff; font-weight:900; font-family:"Segoe UI",sans-serif; font-size:0.9rem; color:#0d3a66; }
+.table-hover tbody tr:hover { background-color:#e6f0ff; transition: background-color .2s; }
+.btn-primary, .btn-danger, .btn-outline-primary { border-radius:8px; font-weight:500; font-size:0.875rem; display:flex; align-items:center; justify-content:center; gap:4px; padding:0.375rem 0.75rem; }
+.form-control, .form-select { border-radius:8px; font-size:0.875rem; }
+.modal-content { border-radius:14px; box-shadow:0 6px 20px rgba(0,0,0,.15); font-family:"Segoe UI",sans-serif; }
+.modal-header { background:#f8f9fb; border-bottom:1px solid #e5e5e5; font-weight:600; font-size:1rem; }
+.alert { border-radius:8px; font-size:0.875rem; animation:pop .3s ease; }
+@keyframes pop { from {transform:scale(.95); opacity:0;} to {transform:scale(1); opacity:1;} }
+.btn-action { transition: transform .2s; }
+.btn-action:hover { transform:scale(1.1); }
+.pagination { justify-content:flex-end; }
+
+/* === REPORT SPECIFIC STYLES === */
+.stat-card { text-align:center; padding:20px; border-radius:10px; color:white; cursor: pointer; transition: all 0.3s ease; }
+.stat-card:hover { transform: translateY(-5px); box-shadow: 0 6px 15px rgba(0,0,0,0.15); }
+.stat-number { font-size:2rem; font-weight:bold; margin:10px 0; }
+.chart-container { position:relative; height:300px; width:100%; margin-bottom:20px; }
+.report-section { display:none; }
+.report-section.active { display:block; }
+.filter-section { background:white; padding:20px; border-radius:10px; margin-bottom:20px; box-shadow:0 2px 4px rgba(0,0,0,0.1); }
+.loading { display:none; text-align:center; padding:20px; }
+.report-type-btn { width:100%; margin:5px 0; text-align:left; padding:12px 15px; border:1px solid #bdc3c7; background:transparent; color:#bdc3c7; border-radius:5px; transition:all 0.3s; }
+.report-type-btn:hover, .report-type-btn.active { background:#0d6efd; color:white; border-color:#0d6efd; }
+
+/* === DASHBOARD SPECIFIC STYLES === */
+.dashboard-date-filter { background: white; padding: 15px; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+.dashboard-summary { margin-bottom: 20px; }
+.dashboard-charts { margin-top: 20px; }
+
+/* === REFRESH BUTTON SAME AS OTHER PAGES === */
+#btn-refresh, #btn-export { background:#fff; color:#0d6efd; border:1px solid #0d6efd; display:flex; align-items:center; gap:4px; font-weight:500; padding:0.375rem 0.75rem; border-radius:8px; }
+#btn-refresh:hover, #btn-export:hover { background:#0d6efd; color:#fff; }
+
+/* === FIXED GAPS BETWEEN CARDS AND TABLES === */
+.card-body { padding: 1.5rem; }
+.table-responsive { margin-top: 1.5rem !important; }
+.row.mb-4 { margin-bottom: 1.5rem !important; }
+
+/* === PAGINATION STYLES === */
+.pagination { justify-content: flex-end !important; }
+.page-item.active .page-link { background-color: #0d6efd; border-color: #0d6efd; }
+
+/* === FIXED STOCK PAGE LAYOUT === */
+.stock-summary-cards, .sales-summary-cards { margin-bottom: 1.5rem; }
+
+/* === CLICKABLE CARDS === */
+.clickable-card { cursor: pointer; transition: all 0.3s ease; }
+.clickable-card:hover { transform: translateY(-5px); box-shadow: 0 6px 15px rgba(0,0,0,0.15); }
+
+/* === CUSTOMER CARDS === */
+.customer-card { 
+  cursor: pointer; 
+  transition: all 0.3s ease;
+  margin-bottom: 0;
+}
+.customer-card:hover { 
+  transform: translateY(-5px); 
+  box-shadow: 0 6px 15px rgba(0,0,0,0.15); 
+}
+.customer-card.active { 
+  border: 3px solid #0d6efd; 
+}
+
+/* === USER CARDS === */
+.user-card { 
+  cursor: pointer; 
+  transition: all 0.3s ease;
+  margin-bottom: 0;
+}
+.user-card:hover { 
+  transform: translateY(-5px); 
+  box-shadow: 0 6px 15px rgba(0,0,0,0.15); 
+}
+.user-card.active { 
+  border: 3px solid #0d6efd; 
+}
+
+/* === EXPENSE PAGE FIXES === */
+#expenses-section .card-body { 
+  padding: 1.5rem; 
+}
+
+/* === CHART AND TABLE GAP FIX FOR EXPENSE REPORT === */
+#expenses-section .chart-container { 
+  margin-bottom: 1.5rem !important; 
+}
+#expenses-section .table-responsive { 
+  margin-top: 1.5rem !important; 
+}
+
+/* === PROFIT & LOSS SECTION === */
+.pl-summary-card { text-align: center; padding: 15px; border-radius: 10px; margin-bottom: 15px; }
+.pl-positive { color: #28a745; }
+.pl-negative { color: #dc3545; }
+.pl-profit { background: linear-gradient(135deg, #28a745, #20c997); color: white; }
+.pl-loss { background: linear-gradient(135deg, #dc3545, #e83e8c); color: white; }
+.pl-revenue { background: linear-gradient(135deg, #17a2b8, #20c997); color: white; }
+.pl-cost { background: linear-gradient(135deg, #ffc107, #fd7e14); color: white; }
+.pl-expense { background: linear-gradient(135deg, #6f42c1, #e83e8c); color: white; }
+.pl-gross-profit { background: linear-gradient(135deg, #20c997, #28a745); color: white; }
+
+/* === DASHBOARD CARDS === */
+.dashboard-card-clickable { cursor: pointer; transition: all 0.3s ease; }
+.dashboard-card-clickable:hover { transform: translateY(-5px); box-shadow: 0 6px 15px rgba(0,0,0,0.15); }
+
+/* === MODAL STYLES === */
+.modal-xl { max-width: 90%; }
+
+/* === DATE PICKER STYLES === */
+.date-picker-container { 
+  background: white; 
+  padding: 15px; 
+  border-radius: 10px; 
+  margin-bottom: 20px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div id="sidebar"></div>
+<div id="sidebar-overlay"></div>
+
+<!-- Main Content -->
+<div id="main-content">
+<nav class="navbar px-3 d-flex justify-content-between align-items-center">
+  <span class="navbar-brand fw-bold">Reports Dashboard</span>
+  <div id="top-actions">
+    <button class="btn btn-primary" id="btn-export">
+      <i class="bi bi-download"></i> Export
+    </button>
+    <button class="btn btn-outline-primary" id="btn-refresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+    <button class="btn btn-outline-primary" id="sidebarToggle"><i class="bi bi-list"></i></button>
+  </div>
+</nav>
+
+<main class="container py-4">
+  <div id="alert-placeholder"></div>
+  
+  <!-- Report Type Selector -->
+  <div class="card p-3 mb-4">
+    <div class="row g-2">
+      <div class="col-md-2">
+        <button class="report-type-btn active" data-report="dashboard">
+          <i class="bi bi-speedometer2"></i> Dashboard
+        </button>
+      </div>
+      <div class="col-md-2">
+        <button class="report-type-btn" data-report="profit-loss">
+          <i class="bi bi-cash-coin"></i> Profit & Loss
+        </button>
+      </div>
+      <div class="col-md-2">
+        <button class="report-type-btn" data-report="sales">
+          <i class="bi bi-cart-check"></i> Sales Report
+        </button>
+      </div>
+      <div class="col-md-2">
+        <button class="report-type-btn" data-report="stocks">
+          <i class="bi bi-box-seam"></i> Stock Report
+        </button>
+      </div>
+      <div class="col-md-2">
+        <button class="report-type-btn" data-report="customers">
+          <i class="bi bi-people"></i> Customer Report
+        </button>
+      </div>
+      <div class="col-md-2">
+        <button class="report-type-btn" data-report="expenses">
+          <i class="bi bi-receipt"></i> Expense Report
+        </button>
+      </div>
+      <div class="col-md-2">
+        <button class="report-type-btn" data-report="users">
+          <i class="bi bi-person-badge"></i> User Report
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Filters Section (for other reports) -->
+  <div class="filter-section" id="mainFilterSection">
+    <div class="row g-3">
+      <div class="col-md-3">
+        <label class="form-label">Start Date</label>
+        <input type="date" class="form-control" id="startDate">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">End Date</label>
+        <input type="date" class="form-control" id="endDate">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Period</label>
+        <select class="form-select" id="periodSelect">
+          <option value="custom">Custom</option>
+          <option value="daily">Today</option>
+          <option value="weekly">This Week</option>
+          <option value="monthly">This Month</option>
+          <option value="yearly">This Year</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-flex align-items-end">
+        <button class="btn btn-primary w-100" id="btn-generate">
+          <i class="bi bi-play-circle"></i> Generate
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dashboard Date Filter -->
+  <div class="date-picker-container" id="dashboardDateFilter">
+    <div class="row g-3 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label">Start Date</label>
+        <input type="date" class="form-control" id="dashboardDate" value="">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">End Date</label>
+        <input type="date" class="form-control" id="dashboardEndDate" value="">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Quick Select</label>
+        <select class="form-select" id="dashboardQuickSelect">
+          <option value="today">Today</option>
+          <option value="yesterday">Yesterday</option>
+          <option value="last7">Last 7 Days</option>
+          <option value="last30">Last 30 Days</option>
+          <option value="thisMonth">This Month</option>
+          <option value="lastMonth">Last Month</option>
+          <option value="custom">Custom Range</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-flex align-items-end">
+        <button class="btn btn-primary w-100" id="btn-update-dashboard">
+          <i class="bi bi-filter"></i> Update Dashboard
+        </button>
+      </div>
+      <div class="col-md-3 d-flex align-items-end">
+        <div class="form-text">
+          Dashboard shows data for selected date range
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Spinner -->
+  <div class="loading" id="loadingSpinner">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Loading...</span>
+    </div>
+    <p class="mt-2">Generating Report...</p>
+  </div>
+
+  <!-- Dashboard Report -->
+  <div id="dashboard-section" class="report-section active">
+    <div class="dashboard-summary">
+      <div class="row mb-4">
+        <div class="col-md-3">
+          <div class="card stat-card bg-primary dashboard-card-clickable" id="salesCard" data-type="sales">
+            <i class="bi bi-cart-check fa-2x"></i>
+            <div class="stat-number" id="totalSalesAmount">Rs 0.00</div>
+            <div id="salesLabel">Selected Date Sales</div>
+            <small id="salesDateRange">Date: Loading...</small>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card stat-card bg-success dashboard-card-clickable" id="ordersCard" data-type="orders">
+            <i class="bi bi-list-check fa-2x"></i>
+            <div class="stat-number" id="totalOrdersCount">0</div>
+            <div id="ordersLabel">Selected Date Orders</div>
+            <small id="ordersDateRange">Date: Loading...</small>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card stat-card bg-warning dashboard-card-clickable" id="lowStockCardDashboard" data-type="lowStock">
+            <i class="bi bi-exclamation-triangle fa-2x"></i>
+            <div class="stat-number" id="lowStockItems">0</div>
+            <div>Low Stock Items</div>
+            <small>Current Stock Status</small>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card stat-card bg-danger dashboard-card-clickable" id="outOfStockCardDashboard" data-type="outOfStock">
+            <i class="bi bi-x-circle fa-2x"></i>
+            <div class="stat-number" id="outOfStockItems">0</div>
+            <div>Out of Stock</div>
+            <small>Current Stock Status</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dashboard-charts">
+      <div class="row">
+        <div class="col-md-8">
+          <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <h5 class="mb-0" id="salesChartTitle">Sales Trend</h5>
+              <select class="form-select form-select-sm" id="trendPeriod" style="width: 150px;">
+                <option value="daily">Daily Trend</option>
+                <option value="weekly">Weekly Trend</option>
+                <option value="monthly">Monthly Trend</option>
+              </select>
+            </div>
+            <div class="card-body">
+              <div class="chart-container">
+                <canvas id="salesChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <h5 class="mb-0" id="topProductsTitle">Top Products</h5>
+              <select class="form-select form-select-sm" id="topProductsPeriod" style="width: 120px;">
+                <option value="today">Today</option>
+                <option value="week">This Week</option>
+                <option value="month">This Month</option>
+              </select>
+            </div>
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="table table-sm">
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th>Sold</th>
+                      <th>Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody id="topProductsTable">
+                    <tr><td colspan="3" class="text-center">No data</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sales Report -->
+  <div id="sales-section" class="report-section">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Sales Report</h5>
+        <div>
+          <input type="text" id="salesSearch" class="form-control form-control-sm" placeholder="Search by customer or order..." style="width:200px; display:inline-block;">
+          <select id="salesRowsPerPage" class="form-select form-select-sm" style="width:100px; display:inline-block;">
+            <option value="5">5</option>
+            <option value="10" selected>10</option>
+            <option value="25">25</option>
+          </select>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="row mb-4 sales-summary-cards">
+          <div class="col-md-4">
+            <div class="card bg-info text-white">
+              <div class="card-body text-center py-3">
+                <h6>Total Sales</h6>
+                <h4 id="salesReportTotalSales">Rs 0.00</h4>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card bg-warning text-white">
+              <div class="card-body text-center py-3">
+                <h6>Total Orders</h6>
+                <h4 id="salesReportTotalOrders">0</h4>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card bg-success text-white">
+              <div class="card-body text-center py-3">
+                <h6>Average Order</h6>
+                <h4 id="salesReportAvgOrder">Rs 0.00</h4>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="table-responsive">
+          <table class="table table-hover">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Order ID</th>
+                <th>Customer</th>
+                <th>User</th>
+                <th>Date</th>
+                <th>Amount</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="salesOrdersTable">
+              <tr><td colspan="7" class="text-center">No sales data available</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <nav class="mt-3">
+          <ul class="pagination justify-content-end" id="salesPagination"></ul>
+        </nav>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stock Report -->
+  <div id="stocks-section" class="report-section">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Stock Report</h5>
+        <div>
+          <input type="text" id="stockSearch" class="form-control form-control-sm" placeholder="Search products..." style="width:200px; display:inline-block;">
+          <select id="stockRowsPerPage" class="form-select form-select-sm" style="width:100px; display:inline-block;">
+            <option value="5">5</option>
+            <option value="10" selected>10</option>
+            <option value="25">25</option>
+          </select>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="row mb-4 stock-summary-cards">
+          <div class="col-md-3">
+            <div class="card bg-primary text-white clickable-card" id="totalProductsCard">
+              <div class="card-body text-center py-3">
+                <h6>Total Products</h6>
+                <h4 id="totalProducts">0</h4>
+                <small id="totalProductsQty">Qty: 0</small>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card bg-success text-white clickable-card" id="inStockCard">
+              <div class="card-body text-center py-3">
+                <h6>In Stock</h6>
+                <h4 id="inStockCount">0</h4>
+                <small id="inStockQty">Qty: 0</small>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card bg-warning text-white clickable-card" id="lowStockCard">
+              <div class="card-body text-center py-3">
+                <h6>Low Stock</h6>
+                <h4 id="lowStockCount">0</h4>
+                <small id="lowStockQty">Qty: 0</small>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card bg-danger text-white clickable-card" id="outOfStockCard">
+              <div class="card-body text-center py-3">
+                <h6>Out of Stock</h6>
+                <h4 id="outOfStockCount">0</h4>
+                <small id="outOfStockQty">Qty: 0</small>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="table-responsive">
+          <table class="table table-hover">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Product Name</th>
+                <th>SKU</th>
+                <th>Current Stock</th>
+                <th>Low Stock Level</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="stockTable">
+              <tr><td colspan="7" class="text-center">No stock data available</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <nav class="mt-3">
+          <ul class="pagination justify-content-end" id="stockPagination"></ul>
+        </nav>
+      </div>
+    </div>
+  </div>
+
+  <!-- Profit & Loss Report (UPDATED) -->
+  <div id="profit-loss-section" class="report-section">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Profit & Loss Report</h5>
+        <div>
+          <input type="text" id="plSearch" class="form-control form-control-sm" placeholder="Search products, customers, users..." style="width:250px; display:inline-block;">
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="row mb-4">
+          <div class="col-md-3">
+            <div class="card pl-revenue">
+              <div class="card-body text-center py-3">
+                <h6>Total Revenue</h6>
+                <h3 id="plRevenue">Rs 0.00</h3>
+                <small>From Sales</small>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card pl-cost">
+              <div class="card-body text-center py-3">
+                <h6>Product Cost</h6>
+                <h3 id="plCost">Rs 0.00</h3>
+                <small>Purchase Cost</small>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card pl-gross-profit">
+              <div class="card-body text-center py-3">
+                <h6>Gross Profit</h6>
+                <h3 id="plGrossProfit">Rs 0.00</h3>
+                <small>Revenue - Cost</small>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card" id="plNetProfitCard">
+              <div class="card-body text-center py-3">
+                <h6>Net Profit/Loss</h6>
+                <h3 id="plNetProfit">Rs 0.00</h3>
+                <small id="plProfitLossLabel">Profit/Loss</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row mb-4">
+          <div class="col-md-4">
+            <div class="card pl-expense">
+              <div class="card-body text-center py-3">
+                <h6>Total Expenses</h6>
+                <h4 id="plExpenses">Rs 0.00</h4>
+                <small>Operational Costs</small>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card bg-info text-white">
+              <div class="card-body text-center py-3">
+                <h6>Total Items Sold</h6>
+                <h4 id="plItemsSold">0</h4>
+                <small>Units Sold</small>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card bg-warning text-white">
+              <div class="card-body text-center py-3">
+                <h6>Profit Margin</h6>
+                <h4 id="plProfitMargin">0%</h4>
+                <small>Gross Profit %</small>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Tab Navigation for Product/Customer/User Analysis -->
+        <ul class="nav nav-tabs mb-3" id="plTabs" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="product-tab" data-bs-toggle="tab" data-bs-target="#product-analysis" type="button" role="tab">Product Profit Analysis</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="customer-tab" data-bs-toggle="tab" data-bs-target="#customer-analysis" type="button" role="tab">Customer Profit Analysis</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="user-tab" data-bs-toggle="tab" data-bs-target="#user-analysis" type="button" role="tab">User Profit Analysis</button>
+          </li>
+        </ul>
+        
+        <div class="tab-content">
+          <!-- Product Profit Analysis -->
+          <div class="tab-pane fade show active" id="product-analysis" role="tabpanel">
+            <div class="table-responsive">
+              <table class="table table-sm">
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Sold Qty</th>
+                    <th>Unit Cost</th>
+                    <th>Unit Price</th>
+                    <th>Total Revenue</th>
+                    <th>Total Cost</th>
+                    <th>Profit</th>
+                    <th>Margin</th>
+                  </tr>
+                </thead>
+                <tbody id="plProductAnalysisTable">
+                  <tr><td colspan="8" class="text-center">No sales data available</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          
+          <!-- Customer Profit Analysis (UPDATED) -->
+          <div class="tab-pane fade" id="customer-analysis" role="tabpanel">
+            <div class="table-responsive">
+              <table class="table table-sm">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Total Orders</th>
+                    <th>Total Revenue</th>
+                    <th>Total Cost</th>
+                    <th>Total Profit</th>
+                    <th>Margin</th>
+                    <th>Avg Order Value</th>
+                    <th>Items Purchased</th>
+                  </tr>
+                </thead>
+                <tbody id="plCustomerAnalysisTable">
+                  <tr><td colspan="8" class="text-center">No sales data available</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          
+          <!-- User Profit Analysis (UPDATED) -->
+          <div class="tab-pane fade" id="user-analysis" role="tabpanel">
+            <div class="table-responsive">
+              <table class="table table-sm">
+                <thead>
+                  <tr>
+                    <th>User</th>
+                    <th>Total Orders</th>
+                    <th>Total Revenue</th>
+                    <th>Total Cost</th>
+                    <th>Total Profit</th>
+                    <th>Margin</th>
+                    <th>Avg Order Value</th>
+                    <th>Items Sold</th>
+                  </tr>
+                </thead>
+                <tbody id="plUserAnalysisTable">
+                  <tr><td colspan="8" class="text-center">No sales data available</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        
+        <div class="chart-container mt-4">
+          <canvas id="profitLossChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customer Report -->
+  <div id="customers-section" class="report-section">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Customer Report</h5>
+        <div>
+          <input type="text" id="customerSearch" class="form-control form-control-sm" placeholder="Search customers..." style="width:200px; display:inline-block;">
+          <select id="customerRowsPerPage" class="form-select form-select-sm" style="width:100px; display:inline-block;">
+            <option value="5">5</option>
+            <option value="10" selected>10</option>
+            <option value="25">25</option>
+          </select>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="row mb-4">
+          <div class="col-md-4">
+            <div class="card bg-primary text-white customer-card active" id="totalCustomersCard" data-filter="all">
+              <div class="card-body text-center py-3">
+                <h6>Total Customers</h6>
+                <h4 id="totalCustomers">0</h4>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card bg-success text-white customer-card" id="newCustomersCard" data-filter="new">
+              <div class="card-body text-center py-3">
+                <h6>New Customers</h6>
+                <h4 id="newCustomers">0</h4>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card bg-info text-white customer-card" id="activeCustomersCard" data-filter="active">
+              <div class="card-body text-center py-3">
+                <h6>Active Customers</h6>
+                <h4 id="activeCustomers">0</h4>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="table-responsive">
+          <table class="table table-hover">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Customer Name</th>
+                <th>Phone</th>
+                <th>Email</th>
+                <th>Total Orders</th>
+                <th>Total Spent</th>
+              </tr>
+            </thead>
+            <tbody id="customersTable">
+              <tr><td colspan="6" class="text-center">No customer data available</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <nav class="mt-3">
+          <ul class="pagination justify-content-end" id="customerPagination"></ul>
+        </nav>
+      </div>
+    </div>
+  </div>
+
+  <!-- User Report -->
+  <div id="users-section" class="report-section">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">User Report</h5>
+        <div>
+          <input type="text" id="userSearch" class="form-control form-control-sm" placeholder="Search users..." style="width:200px; display:inline-block;">
+          <select id="userRowsPerPage" class="form-select form-select-sm" style="width:100px; display:inline-block;">
+            <option value="5">5</option>
+            <option value="10" selected>10</option>
+            <option value="25">25</option>
+          </select>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="row mb-4">
+          <div class="col-md-3">
+            <div class="card bg-primary text-white user-card active" id="totalUsersCard" data-filter="all">
+              <div class="card-body text-center py-3">
+                <h6>Total Users</h6>
+                <h4 id="totalUsers">0</h4>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card bg-success text-white user-card" id="activeUsersCard" data-filter="active">
+              <div class="card-body text-center py-3">
+                <h6>Active Users</h6>
+                <h4 id="activeUsers">0</h4>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card bg-info text-white user-card" id="topSellerUsersCard" data-filter="topSeller">
+              <div class="card-body text-center py-3">
+                <h6>Top Seller</h6>
+                <h4 id="topSeller">0</h4>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card bg-warning text-white user-card" id="totalUserSalesCard" data-filter="totalSales">
+              <div class="card-body text-center py-3">
+                <h6>Total User Sales</h6>
+                <h4 id="totalUserSales">Rs 0.00</h4>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="chart-container mb-4">
+          <canvas id="userSalesChart"></canvas>
+        </div>
+        
+        <div class="table-responsive">
+          <table class="table table-hover">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>User Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Total Orders</th>
+                <th>Total Sales</th>
+                <th>Avg Order Value</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="usersTable">
+              <tr><td colspan="8" class="text-center">No user data available</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <nav class="mt-3">
+          <ul class="pagination justify-content-end" id="userPagination"></ul>
+        </nav>
+      </div>
+    </div>
+  </div>
+
+  <!-- Expense Report -->
+  <div id="expenses-section" class="report-section">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Expense Report</h5>
+        <div>
+          <input type="text" id="expenseSearch" class="form-control form-control-sm" placeholder="Search expenses..." style="width:200px; display:inline-block;">
+          <select id="expenseRowsPerPage" class="form-select form-select-sm" style="width:100px; display:inline-block;">
+            <option value="5">5</option>
+            <option value="10" selected>10</option>
+            <option value="25">25</option>
+          </select>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="row mb-4">
+          <div class="col-md-6">
+            <div class="card bg-danger text-white">
+              <div class="card-body text-center py-3">
+                <h6>Total Expenses</h6>
+                <h4 id="totalExpenses">Rs 0.00</h4>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="card bg-warning text-white">
+              <div class="card-body text-center py-3">
+                <h6>Average Daily Expense</h6>
+                <h4 id="avgDailyExpense">Rs 0.00</h4>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="chart-container mb-4">
+          <canvas id="expenseChart"></canvas>
+        </div>
+        
+        <div class="table-responsive">
+          <table class="table table-hover">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Category</th>
+                <th>Description</th>
+                <th>Amount</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody id="expensesTable">
+              <tr><td colspan="5" class="text-center">No expense data available</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <nav class="mt-3">
+          <ul class="pagination justify-content-end" id="expensePagination"></ul>
+        </nav>
+      </div>
+    </div>
+  </div>
+</main>
+</div>
+
+<!-- Modal for Showing Details -->
+<div class="modal fade" id="detailsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="detailsModalTitle">Details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="detailsModalBody">
+        Loading...
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        <button type="button" class="btn btn-primary" id="btnExportModal">Export</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="assests/config.js"></script>
+<script>
+
+const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+if (!permissions.includes("reports_view")) {
+    window.location.href = "unauthorized.html";
+}
+
+fetch('sidebar.html')
+    .then(response => response.text())
+    .then(data => {
+        document.getElementById('sidebar').innerHTML = data;
+
+        const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+        document.querySelectorAll("#sidebar [data-permission]").forEach(item => {
+            const requiredPermission = item.getAttribute("data-permission");
+
+            if (!permissions.includes(requiredPermission)) {
+                item.style.display = "none";
+            }
+        });
+    })
+    .catch(error => console.error('Sidebar load error:', error));
+
+const sidebar = document.getElementById("sidebar");
+const sidebarToggle = document.getElementById("sidebarToggle");
+const sidebarOverlay = document.getElementById("sidebar-overlay");
+sidebarToggle.onclick = () => sidebar.classList.toggle("show");
+sidebarOverlay.onclick = () => sidebar.classList.remove("show");
+
+const alertPlaceholder = document.getElementById("alert-placeholder");
+let currentReportType = 'dashboard';
+let salesChart = null, profitLossChart = null, expenseChart = null, userSalesChart = null;
+
+let allProducts = [];
+let allSalesOrders = [];
+let allSalesItems = [];
+let allUsers = [];
+let allCustomers = [];
+let currentStockFilter = 'all';
+let currentCustomerFilter = 'all';
+let currentUserFilter = 'all';
+
+let dashboardStartDate = '';
+let dashboardEndDate = '';
+let dashboardMode = 'single';
+
+function formatDateForComparison(dateInput) {
+  if (!dateInput) return '';
+  
+  if (typeof dateInput === 'string' && dateInput.match(/^\d{4}-\d{2}-\d{2}/)) {
+    return dateInput.substring(0, 10);
+  }
+  
+  const date = new Date(dateInput);
+  if (isNaN(date.getTime())) return '';
+  
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function filterDataByDateRange(data, dateField, startDate, endDate) {
+  if (!startDate || !endDate || !data || data.length === 0) {
+    return data;
+  }
+  
+  return data.filter(item => {
+    const itemDate = item[dateField];
+    if (!itemDate) return false;
+    
+    const itemDateStr = formatDateForComparison(itemDate);
+    
+    return itemDateStr >= startDate && itemDateStr <= endDate;
+  });
+}
+
+function showAlert(msg, type = "success", timeout = 3000) {
+  const wrap = document.createElement("div");
+  wrap.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show">${msg}<button class="btn-close" data-bs-dismiss="alert"></button></div>`;
+  alertPlaceholder.append(wrap);
+  if (timeout) setTimeout(() => wrap.remove(), timeout);
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  initializeDates();
+  setupEventListeners();
+  initializeDashboard();
+  loadDashboard();
+});
+
+function setupEventListeners() {
+  document.querySelectorAll('.report-type-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      switchReport(this.dataset.report);
+    });
+  });
+
+  document.getElementById('periodSelect').addEventListener('change', function() {
+    updateDatesByPeriod(this.value);
+  });
+
+  document.getElementById('btn-generate').addEventListener('click', generateReport);
+  
+  document.getElementById('btn-refresh').addEventListener('click', refreshReports);
+  
+  document.getElementById('btn-export').addEventListener('click', exportCurrentReport);
+  
+  document.getElementById('salesCard').addEventListener('click', () => showDashboardDetails('sales'));
+  document.getElementById('ordersCard').addEventListener('click', () => showDashboardDetails('orders'));
+  document.getElementById('lowStockCardDashboard').addEventListener('click', () => showDashboardDetails('lowStock'));
+  document.getElementById('outOfStockCardDashboard').addEventListener('click', () => showDashboardDetails('outOfStock'));
+  
+  document.getElementById('dashboardDate').addEventListener('change', function() {
+    updateDashboardDates();
+  });
+  
+  document.getElementById('dashboardQuickSelect').addEventListener('change', function() {
+    updateDashboardQuickSelect(this.value);
+  });
+  
+  document.getElementById('dashboardEndDate').addEventListener('change', function() {
+    updateDashboardDates();
+  });
+  
+  document.getElementById('btn-update-dashboard').addEventListener('click', function() {
+    updateDashboard();
+  });
+  
+  document.getElementById('trendPeriod').addEventListener('change', function() {
+    loadDashboardChart(this.value);
+  });
+  
+  document.getElementById('topProductsPeriod').addEventListener('change', function() {
+    loadDashboardTopProducts(this.value);
+  });
+  
+  document.getElementById('totalProductsCard').addEventListener('click', () => filterStockByType('all'));
+  document.getElementById('inStockCard').addEventListener('click', () => filterStockByType('inStock'));
+  document.getElementById('lowStockCard').addEventListener('click', () => filterStockByType('lowStock'));
+  document.getElementById('outOfStockCard').addEventListener('click', () => filterStockByType('outOfStock'));
+  
+  document.getElementById('totalCustomersCard').addEventListener('click', () => filterCustomersByType('all'));
+  document.getElementById('newCustomersCard').addEventListener('click', () => filterCustomersByType('new'));
+  document.getElementById('activeCustomersCard').addEventListener('click', () => filterCustomersByType('active'));
+  
+  document.getElementById('totalUsersCard').addEventListener('click', () => filterUsersByType('all'));
+  document.getElementById('activeUsersCard').addEventListener('click', () => filterUsersByType('active'));
+  document.getElementById('topSellerUsersCard').addEventListener('click', () => filterUsersByType('topSeller'));
+  document.getElementById('totalUserSalesCard').addEventListener('click', () => filterUsersByType('totalSales'));
+  
+  document.getElementById('plSearch').addEventListener('input', filterProfitLoss);
+  
+  document.getElementById('userSearch').addEventListener('input', function() {
+    loadUserReport();
+  });
+  
+  document.getElementById('btnExportModal').addEventListener('click', exportModalData);
+}
+
+function initializeDates() {
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  
+  document.getElementById('startDate').value = formatDate(today);
+  document.getElementById('endDate').value = formatDate(today);
+  
+  document.getElementById('dashboardDate').value = formatDate(today);
+  document.getElementById('dashboardEndDate').value = formatDate(today);
+}
+
+function initializeDashboard() {
+  const today = new Date();
+  dashboardStartDate = formatDate(today);
+  dashboardEndDate = formatDate(today);
+  dashboardMode = 'range';
+  
+  updateDashboardLabels();
+}
+
+function formatDate(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function parseDate(dateStr) {
+  if (!dateStr) return new Date();
+  const parts = dateStr.split('-');
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+function updateDashboardQuickSelect(option) {
+  const dashboardDateInput = document.getElementById('dashboardDate');
+  const dashboardEndDateInput = document.getElementById('dashboardEndDate');
+  
+  const today = new Date();
+  
+  switch(option) {
+    case 'today':
+      const todayStr = formatDate(today);
+      dashboardDateInput.value = todayStr;
+      dashboardEndDateInput.value = todayStr;
+      dashboardMode = 'range';
+      break;
+      
+    case 'yesterday':
+      const yesterday = new Date();
+      yesterday.setDate(today.getDate() - 1);
+      const yesterdayStr = formatDate(yesterday);
+      dashboardDateInput.value = yesterdayStr;
+      dashboardEndDateInput.value = yesterdayStr;
+      dashboardMode = 'range';
+      break;
+      
+    case 'last7':
+      const last7Start = new Date();
+      last7Start.setDate(today.getDate() - 6);
+      dashboardDateInput.value = formatDate(last7Start);
+      dashboardEndDateInput.value = formatDate(today);
+      dashboardMode = 'range';
+      break;
+      
+    case 'last30':
+      const last30Start = new Date();
+      last30Start.setDate(today.getDate() - 29);
+      dashboardDateInput.value = formatDate(last30Start);
+      dashboardEndDateInput.value = formatDate(today);
+      dashboardMode = 'range';
+      break;
+      
+    case 'thisMonth':
+      const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+      const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+      dashboardDateInput.value = formatDate(firstDay);
+      dashboardEndDateInput.value = formatDate(lastDay);
+      dashboardMode = 'range';
+      break;
+      
+    case 'lastMonth':
+      const lastMonthFirst = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+      const lastMonthLast = new Date(today.getFullYear(), today.getMonth(), 0);
+      dashboardDateInput.value = formatDate(lastMonthFirst);
+      dashboardEndDateInput.value = formatDate(lastMonthLast);
+      dashboardMode = 'range';
+      break;
+      
+    case 'custom':
+      dashboardMode = 'range';
+      break;
+  }
+  
+  updateDashboardDates();
+}
+
+function updateDashboardDates() {
+  const dateInput = document.getElementById('dashboardDate').value;
+  const endDateInput = document.getElementById('dashboardEndDate').value;
+  
+  dashboardStartDate = dateInput;
+  dashboardEndDate = endDateInput;
+  
+  updateDashboardLabels();
+}
+
+function updateDashboardLabels() {
+  const salesLabel = document.getElementById('salesLabel');
+  const ordersLabel = document.getElementById('ordersLabel');
+  const salesDateRange = document.getElementById('salesDateRange');
+  const ordersDateRange = document.getElementById('ordersDateRange');
+  
+  if (dashboardStartDate === dashboardEndDate) {
+    const dateObj = parseDate(dashboardStartDate);
+    const formattedDate = dateObj.toLocaleDateString('en-US', { 
+      weekday: 'long', 
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric' 
+    });
+    
+    salesLabel.textContent = 'Daily Sales';
+    ordersLabel.textContent = 'Daily Orders';
+    salesDateRange.textContent = `Date: ${formattedDate}`;
+    ordersDateRange.textContent = `Date: ${formattedDate}`;
+  } else {
+    const startDateObj = parseDate(dashboardStartDate);
+    const endDateObj = parseDate(dashboardEndDate);
+    
+    const startFormatted = startDateObj.toLocaleDateString('en-US', { 
+      month: 'short', 
+      day: 'numeric',
+      year: 'numeric'
+    });
+    
+    const endFormatted = endDateObj.toLocaleDateString('en-US', { 
+      month: 'short', 
+      day: 'numeric',
+      year: 'numeric'
+    });
+    
+    salesLabel.textContent = 'Period Sales';
+    ordersLabel.textContent = 'Period Orders';
+    salesDateRange.textContent = `Period: ${startFormatted} - ${endFormatted}`;
+    ordersDateRange.textContent = `Period: ${startFormatted} - ${endFormatted}`;
+  }
+}
+
+function updateDashboard() {
+  updateDashboardDates();
+  loadDashboard();
+  showAlert('Dashboard updated for selected date range', 'success');
+}
+
+function updateDatesByPeriod(period) {
+  const today = new Date();
+  const startDate = new Date();
+
+  switch(period) {
+    case 'daily':
+      document.getElementById('startDate').value = formatDate(today);
+      document.getElementById('endDate').value = formatDate(today);
+      return;
+    case 'weekly':
+      startDate.setDate(today.getDate() - 6);
+      document.getElementById('startDate').value = formatDate(startDate);
+      document.getElementById('endDate').value = formatDate(today);
+      break;
+    case 'monthly':
+      startDate.setDate(1);
+      document.getElementById('startDate').value = formatDate(startDate);
+      document.getElementById('endDate').value = formatDate(today);
+      break;
+    case 'yearly':
+      startDate.setFullYear(today.getFullYear(), 0, 1);
+      document.getElementById('startDate').value = formatDate(startDate);
+      document.getElementById('endDate').value = formatDate(today);
+      break;
+    default:
+      return;
+  }
+}
+
+function switchReport(reportType) {
+  document.querySelectorAll('.report-type-btn').forEach(btn => {
+    btn.classList.remove('active');
+  });
+  document.querySelector(`[data-report="${reportType}"]`).classList.add('active');
+
+  document.querySelectorAll('.report-section').forEach(section => {
+    section.classList.remove('active');
+  });
+
+  document.getElementById(`${reportType}-section`).classList.add('active');
+  
+  currentReportType = reportType;
+
+  const mainFilterSection = document.getElementById('mainFilterSection');
+  const dashboardDateFilter = document.getElementById('dashboardDateFilter');
+  
+  if (reportType === 'dashboard') {
+    mainFilterSection.style.display = 'none';
+    dashboardDateFilter.style.display = 'block';
+  } else {
+    mainFilterSection.style.display = 'block';
+    dashboardDateFilter.style.display = 'none';
+  }
+
+  if (reportType !== 'dashboard') {
+    generateReport();
+  }
+}
+
+function getFilters() {
+  return {
+    start_date: document.getElementById('startDate').value,
+    end_date: document.getElementById('endDate').value,
+    period: document.getElementById('periodSelect').value
+  };
+}
+
+function showLoading(show) {
+  document.getElementById('loadingSpinner').style.display = show ? 'block' : 'none';
+}
+
+async function generateReport() {
+  showLoading(true);
+  const filters = getFilters();
+
+  try {
+    switch(currentReportType) {
+      case 'dashboard':
+        await loadDashboard();
+        break;
+      case 'profit-loss':
+        await loadProfitLossReport(filters);
+        break;
+      case 'sales':
+        await loadSalesReport(filters);
+        break;
+      case 'stocks':
+        await loadStockReport();
+        break;
+      case 'customers':
+        await loadCustomerReport(filters);
+        break;
+      case 'expenses':
+        await loadExpenseReport(filters);
+        break;
+      case 'users':
+        await loadUserReport(filters);
+        break;
+    }
+  } catch (error) {
+    console.error('Error generating report:', error);
+    showAlert('Error generating report. Please try again.', 'danger');
+  } finally {
+    showLoading(false);
+  }
+}
+
+function refreshReports() {
+  if (currentReportType === 'dashboard') {
+    loadDashboard();
+  } else {
+    generateReport();
+  }
+  showAlert('Report refreshed successfully');
+}
+
+async function showDashboardDetails(type) {
+  const modal = new bootstrap.Modal(document.getElementById('detailsModal'));
+  const title = document.getElementById('detailsModalTitle');
+  const body = document.getElementById('detailsModalBody');
+  
+  try {
+    let data = [];
+    let modalTitle = '';
+    
+    switch(type) {
+      case 'sales':
+        modalTitle = dashboardStartDate === dashboardEndDate 
+          ? `Sales for ${parseDate(dashboardStartDate).toLocaleDateString()}`
+          : `Sales from ${parseDate(dashboardStartDate).toLocaleDateString()} to ${parseDate(dashboardEndDate).toLocaleDateString()}`;
+        data = await fetchDashboardSales();
+        break;
+      case 'orders':
+        modalTitle = dashboardStartDate === dashboardEndDate
+          ? `Orders for ${parseDate(dashboardStartDate).toLocaleDateString()}`
+          : `Orders from ${parseDate(dashboardStartDate).toLocaleDateString()} to ${parseDate(dashboardEndDate).toLocaleDateString()}`;
+        data = await fetchDashboardOrders();
+        break;
+      case 'lowStock':
+        modalTitle = 'Low Stock Products';
+        data = await fetchLowStockProducts();
+        break;
+      case 'outOfStock':
+        modalTitle = 'Out of Stock Products';
+        data = await fetchOutOfStockProducts();
+        break;
+    }
+    
+    title.textContent = modalTitle;
+    body.innerHTML = renderDashboardDetails(type, data);
+    modal.show();
+    
+  } catch (error) {
+    console.error('Error showing details:', error);
+    showAlert('Error loading details', 'danger');
+  }
+}
+
+async function fetchDashboardSales() {
+  try {
+    const salesResponse = await fetch(`${API_BASE}sales-orders/`);
+    if (!salesResponse.ok) throw new Error('Failed to fetch sales');
+    const salesOrders = await salesResponse.json();
+    
+    const filteredSales = filterDataByDateRange(salesOrders, 'order_date', dashboardStartDate, dashboardEndDate);
+    
+    const customersResponse = await fetch(`${API_BASE}customers/`);
+    let customers = [];
+    if (customersResponse.ok) {
+      customers = await customersResponse.json();
+    }
+    
+    const customerMap = {};
+    customers.forEach(customer => {
+      customerMap[customer.id] = customer.name;
+    });
+    
+    const processedData = filteredSales.map(order => ({
+      id: order.id,
+      customer: order.customer_id ? (customerMap[order.customer_id] || 'Walk-in') : 'Walk-in',
+      date: new Date(order.order_date).toLocaleDateString(),
+      time: new Date(order.order_date).toLocaleTimeString(),
+      amount: parseFloat(order.grand_total || 0),
+      status: order.payment_status || 'pending'
+    }));
+    
+    return processedData;
+  } catch (error) {
+    console.error('Error fetching dashboard sales:', error);
+    return [];
+  }
+}
+
+async function fetchDashboardOrders() {
+  try {
+    const salesResponse = await fetch(`${API_BASE}sales-orders/`);
+    if (!salesResponse.ok) throw new Error('Failed to fetch orders');
+    const salesOrders = await salesResponse.json();
+    
+    const filteredOrders = filterDataByDateRange(salesOrders, 'order_date', dashboardStartDate, dashboardEndDate);
+    
+    const customersResponse = await fetch(`${API_BASE}customers/`);
+    let customers = [];
+    if (customersResponse.ok) {
+      customers = await customersResponse.json();
+    }
+    
+    const customerMap = {};
+    customers.forEach(customer => {
+      customerMap[customer.id] = customer.name;
+    });
+    
+    const salesItemsResponse = await fetch(`${API_BASE}sales-order-items/`);
+    let salesItems = [];
+    if (salesItemsResponse.ok) {
+      salesItems = await salesItemsResponse.json();
+    }
+    
+    const orderItemsCount = {};
+    salesItems.forEach(item => {
+      if (!orderItemsCount[item.sales_order_id]) {
+        orderItemsCount[item.sales_order_id] = 0;
+      }
+      orderItemsCount[item.sales_order_id] += parseFloat(item.quantity || 0);
+    });
+    
+    const processedData = filteredOrders.map(order => ({
+      id: order.id,
+      customer: order.customer_id ? (customerMap[order.customer_id] || 'Walk-in') : 'Walk-in',
+      date: new Date(order.order_date).toLocaleDateString(),
+      time: new Date(order.order_date).toLocaleTimeString(),
+      amount: parseFloat(order.grand_total || 0),
+      status: order.payment_status || 'pending',
+      items: orderItemsCount[order.id] || 0
+    }));
+    
+    return processedData;
+  } catch (error) {
+    console.error('Error fetching dashboard orders:', error);
+    return [];
+  }
+}
+
+async function fetchLowStockProducts() {
+  try {
+    const productsResponse = await fetch(`${API_BASE}products/`);
+    if (!productsResponse.ok) throw new Error('Failed to fetch products');
+    const products = await productsResponse.json();
+    
+    const lowStockProducts = products.filter(product => {
+      return product.stock_quantity > 0 && 
+             product.stock_quantity <= (product.low_stock_threshold || 10);
+    });
+    
+    return lowStockProducts;
+  } catch (error) {
+    console.error('Error fetching low stock products:', error);
+    return [];
+  }
+}
+
+async function fetchOutOfStockProducts() {
+  try {
+    const productsResponse = await fetch(`${API_BASE}products/`);
+    if (!productsResponse.ok) throw new Error('Failed to fetch products');
+    const products = await productsResponse.json();
+    
+    const outOfStockProducts = products.filter(product => {
+      return product.stock_quantity === 0;
+    });
+    
+    return outOfStockProducts;
+  } catch (error) {
+    console.error('Error fetching out of stock products:', error);
+    return [];
+  }
+}
+
+function renderDashboardDetails(type, data) {
+  let html = '';
+  
+  if (data.length === 0) {
+    html = '<div class="text-center py-4"><h5>No data available for selected period</h5></div>';
+  } else {
+    switch(type) {
+      case 'sales':
+        html = `
+          <div class="table-responsive">
+            <table class="table table-hover" id="modalSalesTable">
+              <thead>
+                <tr>
+                  <th>Order ID</th>
+                  <th>Customer</th>
+                  <th>Date</th>
+                  <th>Time</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${data.map(order => `
+                  <tr>
+                    <td>#${order.id}</td>
+                    <td>${order.customer}</td>
+                    <td>${order.date}</td>
+                    <td>${order.time}</td>
+                    <td>Rs ${order.amount.toFixed(2)}</td>
+                    <td><span class="badge ${getStatusBadge(order.status)}">${order.status}</span></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div class="mt-3">
+            <strong>Total Sales:</strong> Rs ${data.reduce((sum, order) => sum + order.amount, 0).toFixed(2)}<br>
+            <strong>Number of Orders:</strong> ${data.length}
+          </div>
+        `;
+        break;
+        
+      case 'orders':
+        html = `
+          <div class="table-responsive">
+            <table class="table table-hover" id="modalOrdersTable">
+              <thead>
+                <tr>
+                  <th>Order ID</th>
+                  <th>Customer</th>
+                  <th>Date</th>
+                  <th>Time</th>
+                  <th>Items</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${data.map(order => `
+                  <tr>
+                    <td>#${order.id}</td>
+                    <td>${order.customer}</td>
+                    <td>${order.date}</td>
+                    <td>${order.time}</td>
+                    <td>${order.items}</td>
+                    <td>Rs ${order.amount.toFixed(2)}</td>
+                    <td><span class="badge ${getStatusBadge(order.status)}">${order.status}</span></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div class="mt-3">
+            <strong>Total Orders:</strong> ${data.length}<br>
+            <strong>Total Amount:</strong> Rs ${data.reduce((sum, order) => sum + order.amount, 0).toFixed(2)}<br>
+            <strong>Total Items Sold:</strong> ${data.reduce((sum, order) => sum + order.items, 0)}
+          </div>
+        `;
+        break;
+        
+      case 'lowStock':
+        html = `
+          <div class="table-responsive">
+            <table class="table table-hover" id="modalLowStockTable">
+              <thead>
+                <tr>
+                  <th>Product Name</th>
+                  <th>SKU</th>
+                  <th>Current Stock</th>
+                  <th>Low Stock Level</th>
+                  <th>Purchase Price</th>
+                  <th>Selling Price</th>
+                  <th>Category</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${data.map(product => `
+                  <tr>
+                    <td>${product.name}</td>
+                    <td>${product.sku || 'N/A'}</td>
+                    <td><span class="badge bg-warning">${product.stock_quantity}</span></td>
+                    <td>${product.low_stock_threshold || 10}</td>
+                    <td>Rs ${parseFloat(product.purchase_price || 0).toFixed(2)}</td>
+                    <td>Rs ${parseFloat(product.selling_price || 0).toFixed(2)}</td>
+                    <td>${product.category || 'N/A'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div class="mt-3">
+            <strong>Total Low Stock Items:</strong> ${data.length}
+          </div>
+        `;
+        break;
+        
+      case 'outOfStock':
+        html = `
+          <div class="table-responsive">
+            <table class="table table-hover" id="modalOutOfStockTable">
+              <thead>
+                <tr>
+                  <th>Product Name</th>
+                  <th>SKU</th>
+                  <th>Current Stock</th>
+                  <th>Low Stock Level</th>
+                  <th>Purchase Price</th>
+                  <th>Selling Price</th>
+                  <th>Category</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${data.map(product => `
+                  <tr>
+                    <td>${product.name}</td>
+                    <td>${product.sku || 'N/A'}</td>
+                    <td><span class="badge bg-danger">${product.stock_quantity}</span></td>
+                    <td>${product.low_stock_threshold || 10}</td>
+                    <td>Rs ${parseFloat(product.purchase_price || 0).toFixed(2)}</td>
+                    <td>Rs ${parseFloat(product.selling_price || 0).toFixed(2)}</td>
+                    <td>${product.category || 'N/A'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div class="mt-3">
+            <strong>Total Out of Stock Items:</strong> ${data.length}
+          </div>
+        `;
+        break;
+    }
+  }
+  
+  return html;
+}
+
+function exportModalData() {
+  const title = document.getElementById('detailsModalTitle').textContent;
+  const modalBody = document.getElementById('detailsModalBody');
+  const table = modalBody.querySelector('table');
+  
+  if (!table) {
+    showAlert('No data to export', 'warning');
+    return;
+  }
+  
+  try {
+    const headers = [];
+    const rows = [];
+    
+    table.querySelectorAll('thead th').forEach(th => {
+      headers.push(th.textContent);
+    });
+    
+    table.querySelectorAll('tbody tr').forEach(tr => {
+      const row = [];
+      tr.querySelectorAll('td').forEach(td => {
+        row.push(td.textContent);
+      });
+      rows.push(row);
+    });
+    
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, title.replace(/[^a-zA-Z0-9]/g, '_').substring(0, 31));
+    
+    const filename = `${title.replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().split('T')[0]}.xlsx`;
+    
+    XLSX.writeFile(wb, filename);
+    showAlert('Data exported successfully!', 'success');
+    
+  } catch (error) {
+    console.error('Error exporting modal data:', error);
+    showAlert('Error exporting data', 'danger');
+  }
+}
+
+async function loadDashboard() {
+  try {
+    showLoading(true);
+    
+    const [productsResponse, salesResponse] = await Promise.all([
+      fetch(`${API_BASE}products/`),
+      fetch(`${API_BASE}sales-orders/`)
+    ]);
+
+    if (productsResponse.ok && salesResponse.ok) {
+      const products = await productsResponse.json();
+      const salesOrders = await salesResponse.json();
+      
+      await updateDashboardData(products, salesOrders);
+      
+    } else {
+      throw new Error('Failed to fetch data');
+    }
+  } catch (error) {
+    console.error('Error loading dashboard:', error);
+    showAlert('Error loading dashboard data', 'danger');
+  } finally {
+    showLoading(false);
+  }
+}
+
+async function updateDashboardData(products, salesOrders) {
+  const filteredSalesOrders = filterDataByDateRange(salesOrders, 'order_date', dashboardStartDate, dashboardEndDate);
+  
+  const totalSalesAmount = filteredSalesOrders.reduce((sum, order) => 
+    sum + parseFloat(order.grand_total || 0), 0
+  );
+  
+  const totalOrdersCount = filteredSalesOrders.length;
+  
+  const lowStockCount = products.filter(product => 
+    product.stock_quantity > 0 && 
+    product.stock_quantity <= (product.low_stock_threshold || 10)
+  ).length;
+  
+  const outOfStockCount = products.filter(product => 
+    product.stock_quantity === 0
+  ).length;
+  
+  document.getElementById('totalSalesAmount').textContent = `Rs ${totalSalesAmount.toFixed(2)}`;
+  document.getElementById('totalOrdersCount').textContent = totalOrdersCount;
+  document.getElementById('lowStockItems').textContent = lowStockCount;
+  document.getElementById('outOfStockItems').textContent = outOfStockCount;
+  
+  await loadDashboardTopProducts('today');
+  
+  await loadDashboardChart('daily');
+}
+
+async function loadDashboardTopProducts(period) {
+  try {
+    const salesItemsResponse = await fetch(`${API_BASE}sales-order-items/`);
+    const salesResponse = await fetch(`${API_BASE}sales-orders/`);
+    
+    if (!salesItemsResponse.ok || !salesResponse.ok) return;
+    
+    const salesItems = await salesItemsResponse.json();
+    const salesOrders = await salesResponse.json();
+    
+    let filteredSalesOrders = salesOrders;
+    const today = new Date();
+    const todayStr = formatDate(today);
+    
+    switch(period) {
+      case 'today':
+        filteredSalesOrders = filterDataByDateRange(salesOrders, 'order_date', todayStr, todayStr);
+        document.getElementById('topProductsTitle').textContent = 'Top Products (Today)';
+        break;
+        
+      case 'week':
+        const weekAgo = new Date();
+        weekAgo.setDate(today.getDate() - 6);
+        const weekAgoStr = formatDate(weekAgo);
+        filteredSalesOrders = filterDataByDateRange(salesOrders, 'order_date', weekAgoStr, todayStr);
+        document.getElementById('topProductsTitle').textContent = 'Top Products (This Week)';
+        break;
+        
+      case 'month':
+        const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+        const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+        const monthStartStr = formatDate(monthStart);
+        const monthEndStr = formatDate(monthEnd);
+        filteredSalesOrders = filterDataByDateRange(salesOrders, 'order_date', monthStartStr, monthEndStr);
+        document.getElementById('topProductsTitle').textContent = 'Top Products (This Month)';
+        break;
+    }
+    
+    const filteredOrderIds = filteredSalesOrders.map(order => order.id);
+    
+    const filteredSalesItems = salesItems.filter(item => 
+      filteredOrderIds.includes(item.sales_order_id)
+    );
+    
+    const productsResponse = await fetch(`${API_BASE}products/`);
+    if (productsResponse.ok) {
+      const products = await productsResponse.json();
+      
+      const productMap = {};
+      products.forEach(product => {
+        productMap[product.id] = {
+          name: product.name,
+          price: parseFloat(product.selling_price || 0)
+        };
+      });
+      
+      const productSales = {};
+      
+      filteredSalesItems.forEach(item => {
+        if (productMap[item.product_id]) {
+          if (!productSales[item.product_id]) {
+            productSales[item.product_id] = {
+              name: productMap[item.product_id].name,
+              quantity: 0,
+              amount: 0
+            };
+          }
+          const qty = parseFloat(item.quantity || 0);
+          const price = parseFloat(item.unit_price || 0);
+          productSales[item.product_id].quantity += qty;
+          productSales[item.product_id].amount += qty * price;
+        }
+      });
+      
+      const topProducts = Object.values(productSales)
+        .sort((a, b) => b.quantity - a.quantity)
+        .slice(0, 5);
+      
+      const tbody = document.getElementById('topProductsTable');
+      tbody.innerHTML = '';
+      
+      if (topProducts.length > 0) {
+        topProducts.forEach(product => {
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td>${product.name}</td>
+            <td>${product.quantity}</td>
+            <td>Rs ${product.amount.toFixed(2)}</td>
+          `;
+          tbody.appendChild(row);
+        });
+      } else {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center">No sales data</td></tr>';
+      }
+    }
+  } catch (error) {
+    console.error('Error loading top products:', error);
+    const tbody = document.getElementById('topProductsTable');
+    tbody.innerHTML = '<tr><td colspan="3" class="text-center">Error loading data</td></tr>';
+  }
+}
+
+async function loadDashboardChart(period) {
+  try {
+    const salesResponse = await fetch(`${API_BASE}sales-orders/`);
+    if (!salesResponse.ok) throw new Error('Failed to fetch sales');
+    
+    const salesOrders = await salesResponse.json();
+    
+    let labels = [];
+    let data = [];
+    
+    const today = new Date();
+    const todayStr = formatDate(today);
+    
+    switch(period) {
+      case 'daily':
+        for (let i = 6; i >= 0; i--) {
+          const date = new Date();
+          date.setDate(date.getDate() - i);
+          labels.push(formatDate(date));
+        }
+        
+        const dailySales = {};
+        labels.forEach(date => {
+          dailySales[date] = 0;
+        });
+        
+        salesOrders.forEach(order => {
+          const orderDateStr = formatDateForComparison(order.order_date);
+          if (dailySales[orderDateStr] !== undefined) {
+            dailySales[orderDateStr] += parseFloat(order.grand_total || 0);
+          }
+        });
+        
+        data = Object.values(dailySales);
+        document.getElementById('salesChartTitle').textContent = 'Sales Trend (Last 7 Days)';
+        break;
+        
+      case 'weekly':
+        for (let i = 7; i >= 0; i--) {
+          const date = new Date();
+          date.setDate(date.getDate() - (i * 7));
+          labels.push(`Week ${i + 1}`);
+        }
+        
+        const weeklySales = Array(8).fill(0);
+        const weekStart = new Date();
+        weekStart.setDate(today.getDate() - 56);
+        
+        salesOrders.forEach(order => {
+          const orderDate = new Date(order.order_date);
+          if (orderDate >= weekStart) {
+            const weekDiff = Math.floor((today - orderDate) / (7 * 24 * 60 * 60 * 1000));
+            if (weekDiff >= 0 && weekDiff < 8) {
+              weeklySales[7 - weekDiff] += parseFloat(order.grand_total || 0);
+            }
+          }
+        });
+        
+        data = weeklySales;
+        document.getElementById('salesChartTitle').textContent = 'Sales Trend (Last 8 Weeks)';
+        break;
+        
+      case 'monthly':
+        for (let i = 5; i >= 0; i--) {
+          const date = new Date();
+          date.setMonth(today.getMonth() - i);
+          const monthName = date.toLocaleDateString('en-US', { month: 'short' });
+          labels.push(monthName);
+        }
+        
+        const monthlySales = Array(6).fill(0);
+        const sixMonthsAgo = new Date();
+        sixMonthsAgo.setMonth(today.getMonth() - 5);
+        
+        salesOrders.forEach(order => {
+          const orderDate = new Date(order.order_date);
+          if (orderDate >= sixMonthsAgo) {
+            const monthDiff = (today.getFullYear() - orderDate.getFullYear()) * 12 + 
+                             today.getMonth() - orderDate.getMonth();
+            if (monthDiff >= 0 && monthDiff < 6) {
+              monthlySales[5 - monthDiff] += parseFloat(order.grand_total || 0);
+            }
+          }
+        });
+        
+        data = monthlySales;
+        document.getElementById('salesChartTitle').textContent = 'Sales Trend (Last 6 Months)';
+        break;
+    }
+    
+    createDashboardChart(labels, data, period);
+    
+  } catch (error) {
+    console.error('Error loading dashboard chart:', error);
+    createSampleChart();
+  }
+}
+
+function createDashboardChart(labels, data, period) {
+  const ctx = document.getElementById('salesChart').getContext('2d');
+  if (salesChart) salesChart.destroy();
+
+  let formattedLabels = labels;
+  if (period === 'daily') {
+    formattedLabels = labels.map(date => {
+      const d = new Date(date);
+      return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    });
+  }
+
+  salesChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: formattedLabels,
+      datasets: [{
+        label: 'Sales (Rs)',
+        data: data,
+        borderColor: '#0d6efd',
+        backgroundColor: 'rgba(13, 110, 253, 0.1)',
+        fill: true,
+        tension: 0.4,
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top'
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: function(value) {
+              return 'Rs ' + value;
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+function createSampleChart() {
+  const ctx = document.getElementById('salesChart').getContext('2d');
+  if (salesChart) salesChart.destroy();
+
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const data = [12000, 19000, 15000, 18000, 22000, 25000, 20000];
+
+  salesChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: days,
+      datasets: [{
+        label: 'Weekly Sales (Rs)',
+        data: data,
+        borderColor: '#0d6efd',
+        backgroundColor: 'rgba(13, 110, 253, 0.1)',
+        fill: true,
+        tension: 0.4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false
+    }
+  });
+}
+
+async function loadSalesReport(filters) {
+  try {
+    const salesResponse = await fetch(`${API_BASE}sales-orders/`);
+    if (salesResponse.ok) {
+      const salesOrders = await salesResponse.json();
+      updateSalesOrdersTable(salesOrders, filters);
+    }
+  } catch (error) {
+    console.error('Error loading sales report:', error);
+    showAlert('Error loading sales report', 'danger');
+  }
+}
+
+function setActiveSidebarLink() {
+  const currentPage = window.location.pathname.split('/').pop();
+  
+  const navLinks = document.querySelectorAll('#sidebar .nav-link');
+  
+  navLinks.forEach(link => {
+    const linkHref = link.getAttribute('href');
+    
+    if (linkHref === currentPage) {
+      link.classList.add('active');
+    } else {
+      link.classList.remove('active');
+    }
+  });
+}
+
+fetch('sidebar.html')
+  .then(response => response.text())
+  .then(data => {
+    document.getElementById('sidebar').innerHTML = data;
+    
+    setTimeout(setActiveSidebarLink, 100);
+  })
+  .catch(error => {
+    console.error('Sidebar load error:', error);
+  });
+
+async function updateSalesOrdersTable(salesOrders, filters) {
+  const tbody = document.getElementById('salesOrdersTable');
+  const searchTerm = document.getElementById('salesSearch').value.toLowerCase();
+  const rowsPerPage = parseInt(document.getElementById('salesRowsPerPage').value);
+  
+  let customers = [];
+  let users = [];
+  
+  try {
+    const customersResponse = await fetch(`${API_BASE}customers/`);
+    const usersResponse = await fetch(`${API_BASE}users/`);
+    
+    if (customersResponse.ok) {
+      customers = await customersResponse.json();
+    }
+    if (usersResponse.ok) {
+      users = await usersResponse.json();
+    }
+  } catch (error) {
+    console.error('Error fetching customers/users:', error);
+  }
+  
+  const customerMap = {};
+  customers.forEach(customer => {
+    customerMap[customer.id] = customer.name;
+  });
+  
+  const userMap = {};
+  users.forEach(user => {
+    userMap[user.id] = user.username || user.email;
+  });
+  
+  let filteredData = salesOrders;
+  if (filters.start_date && filters.end_date) {
+    filteredData = filterDataByDateRange(salesOrders, 'order_date', filters.start_date, filters.end_date);
+  }
+  
+  filteredData = filteredData.filter(order => {
+    const customerName = order.customer_id ? (customerMap[order.customer_id] || 'Unknown') : 'Walk-in';
+    const userName = userMap[order.user_id] || 'Unknown';
+    const orderIdStr = order.id.toString();
+    
+    return (
+      orderIdStr.includes(searchTerm) ||
+      customerName.toLowerCase().includes(searchTerm) ||
+      userName.toLowerCase().includes(searchTerm)
+    );
+  });
+  
+  const totalSales = filteredData.reduce((sum, order) => sum + parseFloat(order.grand_total || 0), 0);
+  const totalOrders = filteredData.length;
+  const avgOrderValue = totalOrders > 0 ? totalSales / totalOrders : 0;
+  
+  document.getElementById('salesReportTotalSales').textContent = `Rs ${totalSales.toFixed(2)}`;
+  document.getElementById('salesReportTotalOrders').textContent = totalOrders;
+  document.getElementById('salesReportAvgOrder').textContent = `Rs ${avgOrderValue.toFixed(2)}`;
+  
+  const totalPages = Math.ceil(filteredData.length / rowsPerPage);
+  let currentPage = 1;
+  
+  function renderTable() {
+    const start = (currentPage - 1) * rowsPerPage;
+    const pageData = filteredData.slice(start, start + rowsPerPage);
+    
+    tbody.innerHTML = '';
+    
+    if (pageData.length > 0) {
+      pageData.forEach((order, index) => {
+        const customerName = order.customer_id ? (customerMap[order.customer_id] || 'Unknown') : 'Walk-in';
+        const userName = userMap[order.user_id] || 'Unknown';
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${start + index + 1}</td>
+          <td>#${order.id}</td>
+          <td>${customerName}</td>
+          <td>${userName}</td>
+          <td>${new Date(order.order_date).toLocaleDateString()}</td>
+          <td>Rs ${order.grand_total}</td>
+          <td><span class="badge ${getStatusBadge(order.payment_status)}">${order.payment_status}</span></td>
+        `;
+        tbody.appendChild(row);
+      });
+    } else {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center">No sales orders found</td></tr>';
+    }
+    
+    renderPagination('salesPagination', totalPages, currentPage, (page) => {
+      currentPage = page;
+      renderTable();
+    });
+  }
+  
+  const searchInput = document.getElementById('salesSearch');
+  const rowsPerPageSelect = document.getElementById('salesRowsPerPage');
+  
+  const newSearchInput = searchInput.cloneNode(true);
+  const newRowsPerPageSelect = rowsPerPageSelect.cloneNode(true);
+  searchInput.parentNode.replaceChild(newSearchInput, searchInput);
+  rowsPerPageSelect.parentNode.replaceChild(newRowsPerPageSelect, rowsPerPageSelect);
+  
+  newSearchInput.addEventListener('input', () => {
+    currentPage = 1;
+    renderTable();
+  });
+  
+  newRowsPerPageSelect.addEventListener('change', () => {
+    currentPage = 1;
+    renderTable();
+  });
+  
+  renderTable();
+}
+
+async function loadStockReport() {
+  try {
+    const productsResponse = await fetch(`${API_BASE}products/`);
+    if (productsResponse.ok) {
+      allProducts = await productsResponse.json();
+      updateStockTable(allProducts);
+    }
+  } catch (error) {
+    console.error('Error loading stock report:', error);
+    showAlert('Error loading stock report', 'danger');
+  }
+}
+
+function filterStockByType(type) {
+  currentStockFilter = type;
+  document.getElementById('stockSearch').value = '';
+  updateStockTable(allProducts);
+  
+  const filterNames = {
+    'all': 'All Products',
+    'inStock': 'In Stock Products',
+    'lowStock': 'Low Stock Products',
+    'outOfStock': 'Out of Stock Products'
+  };
+  
+  showAlert(`Showing ${filterNames[type]}`, 'info', 2000);
+}
+
+function updateStockTable(products) {
+  const tbody = document.getElementById('stockTable');
+  const searchTerm = document.getElementById('stockSearch').value.toLowerCase();
+  const rowsPerPage = parseInt(document.getElementById('stockRowsPerPage').value);
+  
+  let filteredData = products.filter(product => 
+    product.name.toLowerCase().includes(searchTerm) ||
+    (product.sku && product.sku.toLowerCase().includes(searchTerm))
+  );
+  
+  switch(currentStockFilter) {
+    case 'inStock':
+      filteredData = filteredData.filter(product => 
+        product.stock_quantity > 0 && product.stock_quantity > (product.low_stock_threshold || 10)
+      );
+      break;
+    case 'lowStock':
+      filteredData = filteredData.filter(product => 
+        product.stock_quantity > 0 && product.stock_quantity <= (product.low_stock_threshold || 10)
+      );
+      break;
+    case 'outOfStock':
+      filteredData = filteredData.filter(product => 
+        product.stock_quantity === 0
+      );
+      break;
+  }
+  
+  const totalProducts = products.length;
+  const totalProductsQty = products.reduce((sum, product) => sum + parseInt(product.stock_quantity || 0), 0);
+  
+  const inStockProducts = products.filter(product => 
+    product.stock_quantity > 0 && product.stock_quantity > (product.low_stock_threshold || 10)
+  );
+  const inStockCount = inStockProducts.length;
+  const inStockQty = inStockProducts.reduce((sum, product) => sum + parseInt(product.stock_quantity || 0), 0);
+  
+  const lowStockProducts = products.filter(product => 
+    product.stock_quantity > 0 && product.stock_quantity <= (product.low_stock_threshold || 10)
+  );
+  const lowStockCount = lowStockProducts.length;
+  const lowStockQty = lowStockProducts.reduce((sum, product) => sum + parseInt(product.stock_quantity || 0), 0);
+  
+  const outOfStockProducts = products.filter(product => 
+    product.stock_quantity === 0
+  );
+  const outOfStockCount = outOfStockProducts.length;
+  
+  document.getElementById('totalProducts').textContent = totalProducts;
+  document.getElementById('totalProductsQty').textContent = `Qty: ${totalProductsQty}`;
+  document.getElementById('inStockCount').textContent = inStockCount;
+  document.getElementById('inStockQty').textContent = `Qty: ${inStockQty}`;
+  document.getElementById('lowStockCount').textContent = lowStockCount;
+  document.getElementById('lowStockQty').textContent = `Qty: ${lowStockQty}`;
+  document.getElementById('outOfStockCount').textContent = outOfStockCount;
+  document.getElementById('outOfStockQty').textContent = `Qty: 0`;
+  
+  const totalPages = Math.ceil(filteredData.length / rowsPerPage);
+  let currentPage = 1;
+  
+  function renderTable() {
+    const start = (currentPage - 1) * rowsPerPage;
+    const pageData = filteredData.slice(start, start + rowsPerPage);
+    
+    tbody.innerHTML = '';
+    
+    if (pageData.length > 0) {
+      pageData.forEach((product, index) => {
+        const status = product.stock_quantity === 0 ? 
+          '<span class="badge bg-danger">Out of Stock</span>' : 
+          (product.stock_quantity <= (product.low_stock_threshold || 10) ? 
+            '<span class="badge bg-warning">Low Stock</span>' : 
+            '<span class="badge bg-success">In Stock</span>');
+
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${start + index + 1}</td>
+          <td>${product.name}</td>
+          <td>${product.sku || 'N/A'}</td>
+          <td>${product.stock_quantity}</td>
+          <td>${product.low_stock_threshold || 10}</td>
+          <td>${status}</td>
+          <td>
+            <button class="btn btn-sm btn-info" onclick="viewProduct(${product.id})">
+              <i class="bi bi-eye"></i>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(row);
+      });
+    } else {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center">No products found</td></tr>';
+    }
+    
+    renderPagination('stockPagination', totalPages, currentPage, (page) => {
+      currentPage = page;
+      renderTable();
+    });
+  }
+  
+  const searchInput = document.getElementById('stockSearch');
+  const rowsPerPageSelect = document.getElementById('stockRowsPerPage');
+  
+  const newSearchInput = searchInput.cloneNode(true);
+  const newRowsPerPageSelect = rowsPerPageSelect.cloneNode(true);
+  searchInput.parentNode.replaceChild(newSearchInput, searchInput);
+  rowsPerPageSelect.parentNode.replaceChild(newRowsPerPageSelect, rowsPerPageSelect);
+  
+  newSearchInput.addEventListener('input', () => {
+    currentPage = 1;
+    renderTable();
+  });
+  
+  newRowsPerPageSelect.addEventListener('change', () => {
+    currentPage = 1;
+    renderTable();
+  });
+  
+  renderTable();
+}
+
+async function viewProduct(productId) {
+  try {
+    const response = await fetch(`${API_BASE}products/${productId}/`);
+    if (response.ok) {
+      const product = await response.json();
+      
+      const modal = new bootstrap.Modal(document.getElementById('detailsModal'));
+      const title = document.getElementById('detailsModalTitle');
+      const body = document.getElementById('detailsModalBody');
+      
+      title.textContent = `Product Details - ${product.name}`;
+      
+      body.innerHTML = `
+        <div class="row">
+          <div class="col-md-6">
+            <h6>Basic Information</h6>
+            <table class="table table-sm">
+              <tr><th>Name:</th><td>${product.name}</td></tr>
+              <tr><th>SKU:</th><td>${product.sku || 'N/A'}</td></tr>
+              <tr><th>Category:</th><td>${product.category || 'N/A'}</td></tr>
+              <tr><th>Supplier:</th><td>${product.supplier || 'N/A'}</td></tr>
+            </table>
+          </div>
+          <div class="col-md-6">
+            <h6>Stock Information</h6>
+            <table class="table table-sm">
+              <tr><th>Current Stock:</th><td>${product.stock_quantity}</td></tr>
+              <tr><th>Low Stock Level:</th><td>${product.low_stock_threshold || 10}</td></tr>
+              <tr><th>Status:</th><td>${product.stock_quantity === 0 ? 'Out of Stock' : 
+                (product.stock_quantity <= (product.low_stock_threshold || 10) ? 'Low Stock' : 'In Stock')}</td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="row mt-3">
+          <div class="col-md-6">
+            <h6>Pricing Information</h6>
+            <table class="table table-sm">
+              <tr><th>Purchase Price:</th><td>Rs ${parseFloat(product.purchase_price || 0).toFixed(2)}</td></tr>
+              <tr><th>Selling Price:</th><td>Rs ${parseFloat(product.selling_price || 0).toFixed(2)}</td></tr>
+              <tr><th>Profit Margin:</th><td>${calculateProfitMargin(product)}%</td></tr>
+            </table>
+          </div>
+          <div class="col-md-6">
+            <h6>Additional Information</h6>
+            <table class="table table-sm">
+              <tr><th>Created:</th><td>${new Date(product.created_at).toLocaleDateString()}</td></tr>
+              <tr><th>Updated:</th><td>${new Date(product.updated_at).toLocaleDateString()}</td></tr>
+            </table>
+          </div>
+        </div>
+      `;
+      
+      modal.show();
+    }
+  } catch (error) {
+    console.error('Error viewing product:', error);
+    showAlert('Error loading product details', 'danger');
+  }
+}
+
+function calculateProfitMargin(product) {
+  const purchasePrice = parseFloat(product.purchase_price || 0);
+  const sellingPrice = parseFloat(product.selling_price || 0);
+  
+  if (purchasePrice === 0) return 0;
+  return (((sellingPrice - purchasePrice) / purchasePrice) * 100).toFixed(2);
+}
+
+// ========== UPDATED PROFIT & LOSS REPORT ==========
+async function loadProfitLossReport(filters) {
+  try {
+    const [salesItemsResponse, salesOrdersResponse, productsResponse, expensesResponse, customersResponse, usersResponse] = await Promise.all([
+      fetch(`${API_BASE}sales-order-items/`),
+      fetch(`${API_BASE}sales-orders/`),
+      fetch(`${API_BASE}products/`),
+      fetch(`${API_BASE}expenses/`),
+      fetch(`${API_BASE}customers/`),
+      fetch(`${API_BASE}users/`)
+    ]);
+    
+    if (salesItemsResponse.ok && salesOrdersResponse.ok && productsResponse.ok && expensesResponse.ok) {
+      const salesItems = await salesItemsResponse.json();
+      const salesOrders = await salesOrdersResponse.json();
+      const products = await productsResponse.json();
+      const expenses = await expensesResponse.json();
+      const customers = customersResponse.ok ? await customersResponse.json() : [];
+      const users = usersResponse.ok ? await usersResponse.json() : [];
+      
+      const filteredData = filterProfitLossData(salesItems, salesOrders, expenses, filters);
+      
+      calculateProfitLoss(filteredData.salesItems, filteredData.expenses, products, filteredData.salesOrders, customers, users);
+      
+    } else {
+      throw new Error('Failed to fetch data');
+    }
+  } catch (error) {
+    console.error('Error loading profit-loss report:', error);
+    showAlert('Error loading profit & loss report', 'danger');
+  }
+}
+
+function filterProfitLossData(salesItems, salesOrders, expenses, filters) {
+  let filteredSalesOrders = salesOrders;
+  if (filters.start_date && filters.end_date) {
+    filteredSalesOrders = filterDataByDateRange(salesOrders, 'order_date', filters.start_date, filters.end_date);
+  }
+  
+  const filteredOrderIds = filteredSalesOrders.map(order => order.id);
+  
+  const filteredSalesItems = salesItems.filter(item => 
+    filteredOrderIds.includes(item.sales_order_id)
+  );
+  
+  let filteredExpenses = expenses;
+  if (filters.start_date && filters.end_date) {
+    filteredExpenses = filterDataByDateRange(expenses, 'expense_date', filters.start_date, filters.end_date);
+  }
+  
+  return {
+    salesItems: filteredSalesItems,
+    expenses: filteredExpenses,
+    salesOrders: filteredSalesOrders
+  };
+}
+
+function calculateProfitLoss(salesItems, expenses, products, salesOrders, customers, users) {
+  const productMap = {};
+  products.forEach(product => {
+    productMap[product.id] = {
+      name: product.name,
+      purchase_price: parseFloat(product.purchase_price || 0),
+      selling_price: parseFloat(product.selling_price || 0)
+    };
+  });
+
+  const customerMap = {};
+  customers.forEach(customer => {
+    customerMap[customer.id] = {
+      name: customer.name,
+      phone: customer.phone || 'N/A',
+      email: customer.email || 'N/A'
+    };
+  });
+
+  const userMap = {};
+  users.forEach(user => {
+    userMap[user.id] = {
+      name: user.username || user.email,
+      email: user.email,
+      role: user.role || 'user'
+    };
+  });
+
+  const totalRevenue = salesOrders.reduce((sum, order) => sum + parseFloat(order.grand_total || 0), 0);
+
+  const productProfitAnalysis = {};
+  const customerProfitAnalysis = {};
+  const userProfitAnalysis = {};
+
+  const orderItemAmounts = {};
+  const orderItems = {};
+
+  salesItems.forEach(item => {
+    const orderId = item.sales_order_id;
+    const quantity = parseFloat(item.quantity || 0);
+    const unitPrice = parseFloat(item.unit_price || 0);
+    const itemAmount = quantity * unitPrice;
+
+    if (!orderItemAmounts[orderId]) {
+      orderItemAmounts[orderId] = 0;
+      orderItems[orderId] = [];
+    }
+    orderItemAmounts[orderId] += itemAmount;
+    orderItems[orderId].push({
+      product_id: item.product_id,
+      quantity: quantity,
+      itemAmount: itemAmount
+    });
+  });
+
+  salesOrders.forEach(order => {
+    const orderId = order.id;
+    const orderGrandTotal = parseFloat(order.grand_total || 0);
+    const itemsTotalAmount = orderItemAmounts[orderId] || 0;
+    const customerId = order.customer_id;
+    const userId = order.user_id;
+
+    if (itemsTotalAmount > 0 && orderItems[orderId]) {
+      if (customerId && !customerProfitAnalysis[customerId]) {
+        customerProfitAnalysis[customerId] = {
+          name: customerMap[customerId]?.name || `Customer ${customerId}`,
+          phone: customerMap[customerId]?.phone,
+          email: customerMap[customerId]?.email,
+          totalOrders: 0,
+          totalRevenue: 0,
+          totalCost: 0,
+          totalProfit: 0,
+          itemsPurchased: 0
+        };
+      }
+
+      if (userId && !userProfitAnalysis[userId]) {
+        userProfitAnalysis[userId] = {
+          name: userMap[userId]?.name || `User ${userId}`,
+          email: userMap[userId]?.email,
+          role: userMap[userId]?.role,
+          totalOrders: 0,
+          totalRevenue: 0,
+          totalCost: 0,
+          totalProfit: 0,
+          itemsSold: 0
+        };
+      }
+
+      if (customerId) customerProfitAnalysis[customerId].totalOrders++;
+      if (userId) userProfitAnalysis[userId].totalOrders++;
+
+      orderItems[orderId].forEach(item => {
+        const product = productMap[item.product_id];
+        if (!product) return;
+
+        const allocatedRevenue = (item.itemAmount / itemsTotalAmount) * orderGrandTotal;
+        const cost = item.quantity * product.purchase_price;
+
+        if (!productProfitAnalysis[item.product_id]) {
+          productProfitAnalysis[item.product_id] = {
+            name: product.name,
+            quantity: 0,
+            totalRevenue: 0,
+            totalCost: 0,
+            totalProfit: 0
+          };
+        }
+        productProfitAnalysis[item.product_id].quantity += item.quantity;
+        productProfitAnalysis[item.product_id].totalRevenue += allocatedRevenue;
+        productProfitAnalysis[item.product_id].totalCost += cost;
+
+        if (customerId) {
+          customerProfitAnalysis[customerId].totalRevenue += allocatedRevenue;
+          customerProfitAnalysis[customerId].totalCost += cost;
+          customerProfitAnalysis[customerId].itemsPurchased += item.quantity;
+        }
+
+        if (userId) {
+          userProfitAnalysis[userId].totalRevenue += allocatedRevenue;
+          userProfitAnalysis[userId].totalCost += cost;
+          userProfitAnalysis[userId].itemsSold += item.quantity;
+        }
+      });
+    }
+  });
+
+  Object.values(productProfitAnalysis).forEach(p => {
+    p.totalProfit = p.totalRevenue - p.totalCost;
+  });
+
+  Object.values(customerProfitAnalysis).forEach(c => {
+    c.totalProfit = c.totalRevenue - c.totalCost;
+  });
+
+  Object.values(userProfitAnalysis).forEach(u => {
+    u.totalProfit = u.totalRevenue - u.totalCost;
+  });
+
+  const totalCost = Object.values(productProfitAnalysis).reduce((sum, p) => sum + p.totalCost, 0);
+  const totalItemsSold = Object.values(productProfitAnalysis).reduce((sum, p) => sum + p.quantity, 0);
+  const totalExpenses = expenses.reduce((sum, expense) => sum + parseFloat(expense.amount || 0), 0);
+  const grossProfit = totalRevenue - totalCost;
+  const netProfit = grossProfit - totalExpenses;
+  const profitMargin = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
+
+  document.getElementById('plRevenue').textContent = `Rs ${totalRevenue.toFixed(2)}`;
+  document.getElementById('plCost').textContent = `Rs ${totalCost.toFixed(2)}`;
+  document.getElementById('plGrossProfit').textContent = `Rs ${grossProfit.toFixed(2)}`;
+  document.getElementById('plExpenses').textContent = `Rs ${totalExpenses.toFixed(2)}`;
+  document.getElementById('plNetProfit').textContent = `Rs ${netProfit.toFixed(2)}`;
+  document.getElementById('plItemsSold').textContent = totalItemsSold.toFixed(0);
+  document.getElementById('plProfitMargin').textContent = `${profitMargin.toFixed(1)}%`;
+
+  const netProfitCard = document.getElementById('plNetProfitCard');
+  const profitLossLabel = document.getElementById('plProfitLossLabel');
+
+  if (netProfit >= 0) {
+    netProfitCard.className = 'card pl-profit';
+    profitLossLabel.textContent = 'Profit';
+  } else {
+    netProfitCard.className = 'card pl-loss';
+    profitLossLabel.textContent = 'Loss';
+  }
+
+  updatePLProductAnalysisTable(productProfitAnalysis);
+  updatePLCustomerAnalysisTable(customerProfitAnalysis);
+  updatePLUserAnalysisTable(userProfitAnalysis);
+
+  createProfitLossChart({
+    total_revenue: totalRevenue,
+    total_cost: totalCost,
+    gross_profit: grossProfit,
+    total_expenses: totalExpenses,
+    net_profit: netProfit
+  });
+}
+
+function updatePLCustomerAnalysisTable(customerAnalysis) {
+  const tbody = document.getElementById('plCustomerAnalysisTable');
+  tbody.innerHTML = '';
+  
+  const customers = Object.values(customerAnalysis);
+  
+  if (customers.length > 0) {
+    customers.sort((a, b) => b.totalProfit - a.totalProfit);
+    customers.forEach(customer => {
+      const margin = customer.totalRevenue > 0 ? (customer.totalProfit / customer.totalRevenue) * 100 : 0;
+      const avgOrderValue = customer.totalOrders > 0 ? customer.totalRevenue / customer.totalOrders : 0;
+      
+      const row = document.createElement('tr');
+      row.setAttribute('data-customer-name', customer.name.toLowerCase());
+      row.innerHTML = `
+        <td>${customer.name}</td>
+        <td>${customer.totalOrders}</td>
+        <td>Rs ${customer.totalRevenue.toFixed(2)}</td>
+        <td>Rs ${customer.totalCost.toFixed(2)}</td>
+        <td class="${customer.totalProfit >= 0 ? 'text-success' : 'text-danger'}">Rs ${customer.totalProfit.toFixed(2)}</td>
+        <td class="${margin >= 0 ? 'text-success' : 'text-danger'}">${margin.toFixed(1)}%</td>
+        <td>Rs ${avgOrderValue.toFixed(2)}</td>
+        <td>${customer.itemsPurchased.toFixed(0)}</td>
+      `;
+      tbody.appendChild(row);
+    });
+  } else {
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center">No customer sales data available</td></tr>';
+  }
+}
+
+function updatePLUserAnalysisTable(userAnalysis) {
+  const tbody = document.getElementById('plUserAnalysisTable');
+  tbody.innerHTML = '';
+  
+  const users = Object.values(userAnalysis);
+  
+  if (users.length > 0) {
+    users.sort((a, b) => b.totalProfit - a.totalProfit);
+    users.forEach(user => {
+      const margin = user.totalRevenue > 0 ? (user.totalProfit / user.totalRevenue) * 100 : 0;
+      const avgOrderValue = user.totalOrders > 0 ? user.totalRevenue / user.totalOrders : 0;
+      
+      const row = document.createElement('tr');
+      row.setAttribute('data-user-name', user.name.toLowerCase());
+      row.innerHTML = `
+        <td>${user.name}</td>
+        <td>${user.totalOrders}</td>
+        <td>Rs ${user.totalRevenue.toFixed(2)}</td>
+        <td>Rs ${user.totalCost.toFixed(2)}</td>
+        <td class="${user.totalProfit >= 0 ? 'text-success' : 'text-danger'}">Rs ${user.totalProfit.toFixed(2)}</td>
+        <td class="${margin >= 0 ? 'text-success' : 'text-danger'}">${margin.toFixed(1)}%</td>
+        <td>Rs ${avgOrderValue.toFixed(2)}</td>
+        <td>${user.itemsSold.toFixed(0)}</td>
+      `;
+      tbody.appendChild(row);
+    });
+  } else {
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center">No user sales data available</td></tr>';
+  }
+}
+
+function updatePLProductAnalysisTable(productAnalysis) {
+  const tbody = document.getElementById('plProductAnalysisTable');
+  tbody.innerHTML = '';
+  
+  const products = Object.values(productAnalysis);
+  
+  if (products.length > 0) {
+    products.sort((a, b) => b.totalProfit - a.totalProfit);
+    products.forEach(product => {
+      const margin = product.totalRevenue > 0 ? (product.totalProfit / product.totalRevenue) * 100 : 0;
+      const unitCost = product.quantity > 0 ? product.totalCost / product.quantity : 0;
+      const unitPrice = product.quantity > 0 ? product.totalRevenue / product.quantity : 0;
+      
+      const row = document.createElement('tr');
+      row.setAttribute('data-product-name', product.name.toLowerCase());
+      row.innerHTML = `
+        <td>${product.name}</td>
+        <td>${product.quantity.toFixed(0)}</td>
+        <td>Rs ${unitCost.toFixed(2)}</td>
+        <td>Rs ${unitPrice.toFixed(2)}</td>
+        <td>Rs ${product.totalRevenue.toFixed(2)}</td>
+        <td>Rs ${product.totalCost.toFixed(2)}</td>
+        <td class="${product.totalProfit >= 0 ? 'text-success' : 'text-danger'}">Rs ${product.totalProfit.toFixed(2)}</td>
+        <td class="${margin >= 0 ? 'text-success' : 'text-danger'}">${margin.toFixed(1)}%</td>
+      `;
+      tbody.appendChild(row);
+    });
+  } else {
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center">No sales data available for selected period</td></tr>';
+  }
+}
+
+function filterProfitLoss() {
+  const searchTerm = document.getElementById('plSearch').value.toLowerCase();
+  
+  const productTable = document.getElementById('plProductAnalysisTable');
+  if (productTable) {
+    Array.from(productTable.rows).forEach(row => {
+      if (row.cells.length > 0) {
+        const text = row.cells[0].textContent.toLowerCase();
+        row.style.display = text.includes(searchTerm) ? '' : 'none';
+      }
+    });
+  }
+  
+  const customerTable = document.getElementById('plCustomerAnalysisTable');
+  if (customerTable) {
+    Array.from(customerTable.rows).forEach(row => {
+      if (row.cells.length > 0) {
+        const text = row.cells[0].textContent.toLowerCase();
+        row.style.display = text.includes(searchTerm) ? '' : 'none';
+      }
+    });
+  }
+  
+  const userTable = document.getElementById('plUserAnalysisTable');
+  if (userTable) {
+    Array.from(userTable.rows).forEach(row => {
+      if (row.cells.length > 0) {
+        const text = row.cells[0].textContent.toLowerCase();
+        row.style.display = text.includes(searchTerm) ? '' : 'none';
+      }
+    });
+  }
+}
+
+function createProfitLossChart(data) {
+  const ctx = document.getElementById('profitLossChart').getContext('2d');
+  if (profitLossChart) profitLossChart.destroy();
+
+  profitLossChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Revenue', 'Cost', 'Gross Profit', 'Expenses', 'Net Profit/Loss'],
+      datasets: [{
+        label: 'Amount (Rs)',
+        data: [
+          parseFloat(data.total_revenue),
+          parseFloat(data.total_cost),
+          parseFloat(data.gross_profit),
+          parseFloat(data.total_expenses),
+          parseFloat(data.net_profit)
+        ],
+        backgroundColor: [
+          '#17a2b8',
+          '#ffc107',
+          '#28a745',
+          '#6f42c1',
+          data.net_profit >= 0 ? '#20c997' : '#dc3545'
+        ]
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: false
+        }
+      }
+    }
+  });
+}
+
+async function loadCustomerReport(filters) {
+  try {
+    const [customersResponse, salesResponse] = await Promise.all([
+      fetch(`${API_BASE}customers/`),
+      fetch(`${API_BASE}sales-orders/`)
+    ]);
+    
+    if (customersResponse.ok && salesResponse.ok) {
+      allCustomers = await customersResponse.json();
+      allSalesOrders = await salesResponse.json();
+      updateCustomersTable(allCustomers, allSalesOrders, filters);
+    }
+  } catch (error) {
+    console.error('Error loading customer report:', error);
+    showAlert('Error loading customer report', 'danger');
+  }
+}
+
+function filterCustomersByType(type) {
+  currentCustomerFilter = type;
+  document.getElementById('customerSearch').value = '';
+  
+  document.querySelectorAll('.customer-card').forEach(card => {
+    card.classList.remove('active');
+  });
+  const cardId = type === 'all' ? 'totalCustomersCard' : 
+                 type === 'new' ? 'newCustomersCard' : 'activeCustomersCard';
+  document.getElementById(cardId).classList.add('active');
+  
+  updateCustomersTable(allCustomers, allSalesOrders);
+  
+  const filterNames = {
+    'all': 'All Customers',
+    'new': 'New Customers',
+    'active': 'Active Customers'
+  };
+  
+  showAlert(`Showing ${filterNames[type]}`, 'info', 2000);
+}
+
+function updateCustomersTable(customers, salesOrders, filters = null) {
+  const tbody = document.getElementById('customersTable');
+  const searchTerm = document.getElementById('customerSearch').value.toLowerCase();
+  const rowsPerPage = parseInt(document.getElementById('customerRowsPerPage').value);
+  
+  let filteredSalesOrders = salesOrders;
+  if (filters && filters.start_date && filters.end_date) {
+    filteredSalesOrders = filterDataByDateRange(salesOrders, 'order_date', filters.start_date, filters.end_date);
+  }
+  
+  const customerStats = {};
+  customers.forEach(customer => {
+    customerStats[customer.id] = {
+      totalOrders: 0,
+      totalSpent: 0
+    };
+  });
+  
+  filteredSalesOrders.forEach(order => {
+    if (order.customer_id && customerStats[order.customer_id]) {
+      customerStats[order.customer_id].totalOrders++;
+      customerStats[order.customer_id].totalSpent += parseFloat(order.grand_total || 0);
+    }
+  });
+  
+  let filteredData = customers.filter(customer => 
+    customer.name.toLowerCase().includes(searchTerm) ||
+    (customer.phone && customer.phone.includes(searchTerm)) ||
+    (customer.email && customer.email.toLowerCase().includes(searchTerm))
+  );
+  
+  switch(currentCustomerFilter) {
+    case 'new':
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      filteredData = filteredData.filter(customer => {
+        const createdDate = new Date(customer.created_at);
+        return createdDate >= thirtyDaysAgo;
+      });
+      break;
+    case 'active':
+      filteredData = filteredData.filter(customer => 
+        customerStats[customer.id].totalOrders > 0
+      );
+      break;
+  }
+  
+  const totalCustomers = customers.length;
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  const newCustomers = customers.filter(customer => {
+    const createdDate = new Date(customer.created_at);
+    return createdDate >= thirtyDaysAgo;
+  }).length;
+  const activeCustomers = customers.filter(customer => 
+    customerStats[customer.id].totalOrders > 0
+  ).length;
+  
+  document.getElementById('totalCustomers').textContent = totalCustomers;
+  document.getElementById('newCustomers').textContent = newCustomers;
+  document.getElementById('activeCustomers').textContent = activeCustomers;
+  
+  const totalPages = Math.ceil(filteredData.length / rowsPerPage);
+  let currentPage = 1;
+  
+  function renderTable() {
+    const start = (currentPage - 1) * rowsPerPage;
+    const pageData = filteredData.slice(start, start + rowsPerPage);
+    
+    tbody.innerHTML = '';
+    
+    if (pageData.length > 0) {
+      pageData.forEach((customer, index) => {
+        const stats = customerStats[customer.id];
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${start + index + 1}</td>
+          <td>${customer.name}</td>
+          <td>${customer.phone || 'N/A'}</td>
+          <td>${customer.email || 'N/A'}</td>
+          <td>${stats.totalOrders}</td>
+          <td>Rs ${stats.totalSpent.toFixed(2)}</td>
+        `;
+        tbody.appendChild(row);
+      });
+    } else {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center">No customers found</td></tr>';
+    }
+    
+    renderPagination('customerPagination', totalPages, currentPage, (page) => {
+      currentPage = page;
+      renderTable();
+    });
+  }
+  
+  const searchInput = document.getElementById('customerSearch');
+  const rowsPerPageSelect = document.getElementById('customerRowsPerPage');
+  
+  const newSearchInput = searchInput.cloneNode(true);
+  const newRowsPerPageSelect = rowsPerPageSelect.cloneNode(true);
+  searchInput.parentNode.replaceChild(newSearchInput, searchInput);
+  rowsPerPageSelect.parentNode.replaceChild(newRowsPerPageSelect, rowsPerPageSelect);
+  
+  newSearchInput.addEventListener('input', () => {
+    currentPage = 1;
+    renderTable();
+  });
+  
+  newRowsPerPageSelect.addEventListener('change', () => {
+    currentPage = 1;
+    renderTable();
+  });
+  
+  renderTable();
+}
+
+async function loadExpenseReport(filters) {
+  try {
+    const [expensesResponse, categoriesResponse] = await Promise.all([
+      fetch(`${API_BASE}expenses/`),
+      fetch(`${API_BASE}expense-categories/`)
+    ]);
+    
+    if (expensesResponse.ok && categoriesResponse.ok) {
+      const expenses = await expensesResponse.json();
+      const categories = await categoriesResponse.json();
+      updateExpensesTable(expenses, categories, filters);
+    }
+  } catch (error) {
+    console.error('Error loading expense report:', error);
+    showAlert('Error loading expense report', 'danger');
+  }
+}
+
+function updateExpensesTable(expenses, categories, filters = null) {
+  const tbody = document.getElementById('expensesTable');
+  const searchTerm = document.getElementById('expenseSearch').value.toLowerCase();
+  const rowsPerPage = parseInt(document.getElementById('expenseRowsPerPage').value);
+  
+  const categoryMap = {};
+  categories.forEach(category => {
+    categoryMap[category.id] = category.name;
+  });
+  
+  let filteredData = expenses;
+  if (filters && filters.start_date && filters.end_date) {
+    filteredData = filterDataByDateRange(expenses, 'expense_date', filters.start_date, filters.end_date);
+  }
+  
+  filteredData = filteredData.filter(expense => 
+    (expense.description && expense.description.toLowerCase().includes(searchTerm)) ||
+    (expense.expense_category_id && categoryMap[expense.expense_category_id] && 
+     categoryMap[expense.expense_category_id].toLowerCase().includes(searchTerm))
+  );
+  
+  const totalExpenses = filteredData.reduce((sum, expense) => sum + parseFloat(expense.amount || 0), 0);
+  let avgDailyExpense = 0;
+  
+  if (filters && filters.start_date && filters.end_date) {
+    const startDate = new Date(filters.start_date);
+    const endDate = new Date(filters.end_date);
+    const daysDiff = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
+    avgDailyExpense = totalExpenses / daysDiff;
+  }
+  
+  document.getElementById('totalExpenses').textContent = `Rs ${totalExpenses.toFixed(2)}`;
+  document.getElementById('avgDailyExpense').textContent = `Rs ${avgDailyExpense.toFixed(2)}`;
+  
+  createExpenseChart(filteredData, categories);
+  
+  const totalPages = Math.ceil(filteredData.length / rowsPerPage);
+  let currentPage = 1;
+  
+  function renderTable() {
+    const start = (currentPage - 1) * rowsPerPage;
+    const pageData = filteredData.slice(start, start + rowsPerPage);
+    
+    tbody.innerHTML = '';
+    
+    if (pageData.length > 0) {
+      pageData.forEach((expense, index) => {
+        const categoryName = expense.expense_category_id ? 
+          (categoryMap[expense.expense_category_id] || 'Unknown') : 'General';
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${start + index + 1}</td>
+          <td>${categoryName}</td>
+          <td>${expense.description || 'No description'}</td>
+          <td>Rs ${expense.amount}</td>
+          <td>${formatDateForComparison(expense.expense_date)}</td>
+        `;
+        tbody.appendChild(row);
+      });
+    } else {
+      tbody.innerHTML = '<tr><td colspan="5" class="text-center">No expenses found</td></tr>';
+    }
+    
+    renderPagination('expensePagination', totalPages, currentPage, (page) => {
+      currentPage = page;
+      renderTable();
+    });
+  }
+  
+  const searchInput = document.getElementById('expenseSearch');
+  const rowsPerPageSelect = document.getElementById('expenseRowsPerPage');
+  
+  const newSearchInput = searchInput.cloneNode(true);
+  const newRowsPerPageSelect = rowsPerPageSelect.cloneNode(true);
+  searchInput.parentNode.replaceChild(newSearchInput, searchInput);
+  rowsPerPageSelect.parentNode.replaceChild(newRowsPerPageSelect, rowsPerPageSelect);
+  
+  newSearchInput.addEventListener('input', () => {
+    currentPage = 1;
+    renderTable();
+  });
+  
+  newRowsPerPageSelect.addEventListener('change', () => {
+    currentPage = 1;
+    renderTable();
+  });
+  
+  renderTable();
+}
+
+function createExpenseChart(expenses, categories) {
+  const ctx = document.getElementById('expenseChart').getContext('2d');
+  if (expenseChart) expenseChart.destroy();
+  
+  const categoryMap = {};
+  categories.forEach(category => {
+    categoryMap[category.id] = {
+      name: category.name,
+      amount: 0
+    };
+  });
+  
+  expenses.forEach(expense => {
+    if (expense.expense_category_id && categoryMap[expense.expense_category_id]) {
+      categoryMap[expense.expense_category_id].amount += parseFloat(expense.amount || 0);
+    } else {
+      if (!categoryMap['other']) {
+        categoryMap['other'] = { name: 'Other', amount: 0 };
+      }
+      categoryMap['other'].amount += parseFloat(expense.amount || 0);
+    }
+  });
+  
+  const chartData = Object.values(categoryMap).filter(cat => cat.amount > 0);
+  
+  const labels = chartData.map(item => item.name);
+  const amounts = chartData.map(item => item.amount);
+  
+  expenseChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: labels,
+      datasets: [{
+        data: amounts,
+        backgroundColor: ['#e74c3c', '#3498db', '#f39c12', '#2ecc71', '#9b59b6']
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false
+    }
+  });
+}
+
+async function loadUserReport(filters = null) {
+  try {
+    const [usersResponse, salesResponse] = await Promise.all([
+      fetch(`${API_BASE}users/`),
+      fetch(`${API_BASE}sales-orders/`)
+    ]);
+    
+    if (usersResponse.ok && salesResponse.ok) {
+      allUsers = await usersResponse.json();
+      const salesOrders = await salesResponse.json();
+      updateUsersTable(allUsers, salesOrders, filters);
+    }
+  } catch (error) {
+    console.error('Error loading user report:', error);
+    showAlert('Error loading user report', 'danger');
+  }
+}
+
+function filterUsersByType(type) {
+  currentUserFilter = type;
+  document.getElementById('userSearch').value = '';
+  
+  document.querySelectorAll('.user-card').forEach(card => {
+    card.classList.remove('active');
+  });
+  const cardId = type === 'all' ? 'totalUsersCard' :
+                 type === 'active' ? 'activeUsersCard' :
+                 type === 'topSeller' ? 'topSellerUsersCard' : 'totalUserSalesCard';
+  document.getElementById(cardId).classList.add('active');
+  
+  loadUserReport();
+  
+  const filterNames = {
+    'all': 'All Users',
+    'active': 'Active Users',
+    'topSeller': 'Top Seller Users',
+    'totalSales': 'Total User Sales'
+  };
+  
+  showAlert(`Showing ${filterNames[type]}`, 'info', 2000);
+}
+
+function updateUsersTable(users, salesOrders, filters = null) {
+  const tbody = document.getElementById('usersTable');
+  const searchTerm = document.getElementById('userSearch').value.toLowerCase();
+  const rowsPerPage = parseInt(document.getElementById('userRowsPerPage').value);
+  
+  let filteredSalesOrders = salesOrders;
+  if (filters && filters.start_date && filters.end_date) {
+    filteredSalesOrders = filterDataByDateRange(salesOrders, 'order_date', filters.start_date, filters.end_date);
+  }
+  
+  const userStats = {};
+  const userSalesByDate = {};
+  
+  users.forEach(user => {
+    userStats[user.id] = {
+      username: user.username || user.email,
+      email: user.email,
+      role: user.role || 'user',
+      totalOrders: 0,
+      totalSales: 0,
+      avgOrderValue: 0,
+      ordersByDate: {}
+    };
+  });
+  
+  filteredSalesOrders.forEach(order => {
+    if (order.user_id && userStats[order.user_id]) {
+      const userId = order.user_id;
+      const orderDate = new Date(order.order_date).toISOString().split('T')[0];
+      const amount = parseFloat(order.grand_total || 0);
+      
+      userStats[userId].totalOrders++;
+      userStats[userId].totalSales += amount;
+      
+      if (!userSalesByDate[orderDate]) {
+        userSalesByDate[orderDate] = {};
+      }
+      if (!userSalesByDate[orderDate][userId]) {
+        userSalesByDate[orderDate][userId] = 0;
+      }
+      userSalesByDate[orderDate][userId] += amount;
+    }
+  });
+  
+  Object.keys(userStats).forEach(userId => {
+    const stats = userStats[userId];
+    stats.avgOrderValue = stats.totalOrders > 0 ? stats.totalSales / stats.totalOrders : 0;
+  });
+  
+  let filteredData = users.filter(user => 
+    (user.username && user.username.toLowerCase().includes(searchTerm)) ||
+    (user.email && user.email.toLowerCase().includes(searchTerm))
+  );
+  
+  switch(currentUserFilter) {
+    case 'active':
+      filteredData = filteredData.filter(user => 
+        userStats[user.id].totalOrders > 0
+      );
+      break;
+    case 'topSeller':
+      filteredData = filteredData
+        .filter(user => userStats[user.id].totalSales > 0)
+        .sort((a, b) => userStats[b.id].totalSales - userStats[a.id].totalSales)
+        .slice(0, 5);
+      break;
+    case 'totalSales':
+      filteredData = filteredData.sort((a, b) => 
+        userStats[b.id].totalSales - userStats[a.id].totalSales
+      );
+      break;
+  }
+  
+  const totalUsers = users.length;
+  const activeUsers = users.filter(user => 
+    userStats[user.id].totalOrders > 0
+  ).length;
+  const totalUserSales = users.reduce((sum, user) => 
+    sum + userStats[user.id].totalSales, 0
+  );
+  
+  let topSeller = { totalSales: 0, name: 'None' };
+  users.forEach(user => {
+    if (userStats[user.id].totalSales > topSeller.totalSales) {
+      topSeller = {
+        totalSales: userStats[user.id].totalSales,
+        name: userStats[user.id].username
+      };
+    }
+  });
+  
+  document.getElementById('totalUsers').textContent = totalUsers;
+  document.getElementById('activeUsers').textContent = activeUsers;
+  document.getElementById('topSeller').textContent = topSeller.name.split(' ')[0];
+  document.getElementById('totalUserSales').textContent = `Rs ${totalUserSales.toFixed(2)}`;
+  
+  createUserSalesChart(userSalesByDate, users);
+  
+  const totalPages = Math.ceil(filteredData.length / rowsPerPage);
+  let currentPage = 1;
+  
+  function renderTable() {
+    const start = (currentPage - 1) * rowsPerPage;
+    const pageData = filteredData.slice(start, start + rowsPerPage);
+    
+    tbody.innerHTML = '';
+    
+    if (pageData.length > 0) {
+      pageData.forEach((user, index) => {
+        const stats = userStats[user.id];
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${start + index + 1}</td>
+          <td>${stats.username}</td>
+          <td>${stats.email}</td>
+          <td><span class="badge bg-info">${stats.role}</span></td>
+          <td>${stats.totalOrders}</td>
+          <td>Rs ${stats.totalSales.toFixed(2)}</td>
+          <td>Rs ${stats.avgOrderValue.toFixed(2)}</td>
+          <td>
+            <button class="btn btn-sm btn-info" onclick="viewUserDetails(${user.id})">
+              <i class="bi bi-eye"></i>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(row);
+      });
+    } else {
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center">No users found</td></tr>';
+    }
+    
+    renderPagination('userPagination', totalPages, currentPage, (page) => {
+      currentPage = page;
+      renderTable();
+    });
+  }
+  
+  const searchInput = document.getElementById('userSearch');
+  const rowsPerPageSelect = document.getElementById('userRowsPerPage');
+  
+  const newSearchInput = searchInput.cloneNode(true);
+  const newRowsPerPageSelect = rowsPerPageSelect.cloneNode(true);
+  searchInput.parentNode.replaceChild(newSearchInput, searchInput);
+  rowsPerPageSelect.parentNode.replaceChild(newRowsPerPageSelect, rowsPerPageSelect);
+  
+  newSearchInput.addEventListener('input', () => {
+    currentPage = 1;
+    renderTable();
+  });
+  
+  newRowsPerPageSelect.addEventListener('change', () => {
+    currentPage = 1;
+    renderTable();
+  });
+  
+  renderTable();
+}
+
+function createUserSalesChart(userSalesByDate, users) {
+  const ctx = document.getElementById('userSalesChart').getContext('2d');
+  if (userSalesChart) userSalesChart.destroy();
+  
+  const dates = [];
+  const today = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const date = new Date();
+    date.setDate(today.getDate() - i);
+    dates.push(formatDate(date));
+  }
+  
+  const userTotals = {};
+  dates.forEach(date => {
+    if (userSalesByDate[date]) {
+      Object.keys(userSalesByDate[date]).forEach(userId => {
+        if (!userTotals[userId]) {
+          userTotals[userId] = 0;
+        }
+        userTotals[userId] += userSalesByDate[date][userId];
+      });
+    }
+  });
+  
+  const topUserIds = Object.keys(userTotals)
+    .sort((a, b) => userTotals[b] - userTotals[a])
+    .slice(0, 5);
+  
+  const datasets = [];
+  const colors = ['#0d6efd', '#20c997', '#fd7e14', '#6f42c1', '#e83e8c'];
+  
+  topUserIds.forEach((userId, index) => {
+    const user = users.find(u => u.id == userId);
+    if (user) {
+      const data = dates.map(date => 
+        userSalesByDate[date] && userSalesByDate[date][userId] ? userSalesByDate[date][userId] : 0
+      );
+      
+      datasets.push({
+        label: user.username || user.email,
+        data: data,
+        backgroundColor: colors[index % colors.length],
+        borderColor: colors[index % colors.length],
+        borderWidth: 2,
+        fill: false
+      });
+    }
+  });
+  
+  const formattedDates = dates.map(date => {
+    const d = new Date(date);
+    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  });
+  
+  userSalesChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: formattedDates,
+      datasets: datasets
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top'
+        },
+        title: {
+          display: true,
+          text: 'User Sales Trend (Last 7 Days)'
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: function(value) {
+              return 'Rs ' + value;
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+async function viewUserDetails(userId) {
+  try {
+    const [userResponse, salesResponse] = await Promise.all([
+      fetch(`${API_BASE}users/${userId}`),
+      fetch(`${API_BASE}sales-orders/`)
+    ]);
+    
+    if (userResponse.ok && salesResponse.ok) {
+      const user = await userResponse.json();
+      const salesOrders = await salesResponse.json();
+      
+      const userSalesOrders = salesOrders.filter(order => order.user_id == userId);
+      
+      let totalSales = 0;
+      let totalOrders = userSalesOrders.length;
+      let pendingOrders = 0;
+      let paidOrders = 0;
+      let maxOrder = 0;
+      let minOrder = Infinity;
+      
+      userSalesOrders.forEach(order => {
+        const amount = parseFloat(order.grand_total || 0);
+        totalSales += amount;
+        
+        if (order.payment_status === 'pending') pendingOrders++;
+        if (order.payment_status === 'paid') paidOrders++;
+        
+        if (amount > maxOrder) maxOrder = amount;
+        if (amount < minOrder && amount > 0) minOrder = amount;
+      });
+      
+      const avgOrder = totalOrders > 0 ? totalSales / totalOrders : 0;
+      if (minOrder === Infinity) minOrder = 0;
+      
+      const modal = new bootstrap.Modal(document.getElementById('detailsModal'));
+      const title = document.getElementById('detailsModalTitle');
+      const body = document.getElementById('detailsModalBody');
+      
+      title.textContent = `User Details - ${user.username || user.email}`;
+      
+      body.innerHTML = `
+        <div class="row">
+          <div class="col-md-6">
+            <h6>User Information</h6>
+            <table class="table table-sm">
+              <tr><th>Username:</th><td>${user.username || 'N/A'}</td></tr>
+              <tr><th>Email:</th><td>${user.email}</td></tr>
+              <tr><th>Role:</th><td><span class="badge bg-info">${user.role || 'user'}</span></td></tr>
+              <tr><th>Created:</th><td>${new Date(user.created_at).toLocaleDateString()}</td></tr>
+              <tr><th>Status:</th><td><span class="badge ${user.is_active ? 'bg-success' : 'bg-danger'}">${user.is_active ? 'Active' : 'Inactive'}</span></td></tr>
+            </table>
+          </div>
+          <div class="col-md-6">
+            <h6>Sales Statistics</h6>
+            <table class="table table-sm">
+              <tr><th>Total Orders:</th><td>${totalOrders}</td></tr>
+              <tr><th>Total Sales:</th><td>Rs ${totalSales.toFixed(2)}</td></tr>
+              <tr><th>Average Order:</th><td>Rs ${avgOrder.toFixed(2)}</td></tr>
+              <tr><th>Max Order:</th><td>Rs ${maxOrder.toFixed(2)}</td></tr>
+              <tr><th>Min Order:</th><td>Rs ${minOrder.toFixed(2)}</td></tr>
+              <tr><th>Paid Orders:</th><td>${paidOrders}</td></tr>
+              <tr><th>Pending Orders:</th><td>${pendingOrders}</td></tr>
+            </table>
+          </div>
+        </div>
+        
+        <div class="row mt-3">
+          <div class="col-md-12">
+            <h6>Recent Orders</h6>
+            <div class="table-responsive">
+              <table class="table table-sm">
+                <thead>
+                  <tr>
+                    <th>Order ID</th>
+                    <th>Date</th>
+                    <th>Customer</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${userSalesOrders.slice(0, 10).map(order => {
+                    const customerName = order.customer_id ? 'Customer' : 'Walk-in';
+                    return `
+                      <tr>
+                        <td>#${order.id}</td>
+                        <td>${new Date(order.order_date).toLocaleDateString()}</td>
+                        <td>${customerName}</td>
+                        <td>Rs ${parseFloat(order.grand_total || 0).toFixed(2)}</td>
+                        <td><span class="badge ${getStatusBadge(order.payment_status)}">${order.payment_status}</span></td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+      
+      modal.show();
+    }
+  } catch (error) {
+    console.error('Error viewing user details:', error);
+    showAlert('Error loading user details', 'danger');
+  }
+}
+
+async function exportCurrentReport() {
+  try {
+    showLoading(true);
+    
+    if (currentReportType === 'dashboard') {
+      exportDashboardReport();
+    } else {
+      const filters = getFilters();
+      
+      switch(currentReportType) {
+        case 'sales':
+          await exportSalesReport(filters);
+          break;
+        case 'stocks':
+          await exportStockReport();
+          break;
+        case 'customers':
+          await exportCustomerReport(filters);
+          break;
+        case 'expenses':
+          await exportExpenseReport(filters);
+          break;
+        case 'profit-loss':
+          await exportProfitLossReport(filters);
+          break;
+        case 'users':
+          await exportUserReport(filters);
+          break;
+        default:
+          showAlert('Export not available for this report type', 'warning');
+      }
+    }
+  } catch (error) {
+    console.error('Error exporting report:', error);
+    showAlert('Error exporting report. Please try again.', 'danger');
+  } finally {
+    showLoading(false);
+  }
+}
+
+function exportDashboardReport() {
+  try {
+    const salesAmount = document.getElementById('totalSalesAmount').textContent;
+    const ordersCount = document.getElementById('totalOrdersCount').textContent;
+    const lowStock = document.getElementById('lowStockItems').textContent;
+    const outOfStock = document.getElementById('outOfStockItems').textContent;
+    
+    const dateRange = dashboardStartDate === dashboardEndDate 
+      ? parseDate(dashboardStartDate).toLocaleDateString()
+      : `${parseDate(dashboardStartDate).toLocaleDateString()} to ${parseDate(dashboardEndDate).toLocaleDateString()}`;
+    
+    const dashboardData = [
+      ['Dashboard Report'],
+      [`Date Range: ${dateRange}`],
+      [`Generated: ${new Date().toLocaleDateString()}`],
+      [''],
+      ['Metric', 'Value'],
+      ['Total Sales', salesAmount],
+      ['Total Orders', ordersCount],
+      ['Low Stock Items', lowStock],
+      ['Out of Stock Items', outOfStock]
+    ];
+    
+    const ws = XLSX.utils.aoa_to_sheet(dashboardData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Dashboard Report');
+    
+    const filename = `Dashboard_Report_${dashboardStartDate}_${dashboardEndDate}.xlsx`;
+    XLSX.writeFile(wb, filename);
+    
+    showAlert('Dashboard report exported successfully!', 'success');
+    
+  } catch (error) {
+    console.error('Error exporting dashboard report:', error);
+    showAlert('Error exporting dashboard report. Please try again.', 'danger');
+  }
+}
+
+async function exportSalesReport(filters) {
+  try {
+    const salesResponse = await fetch(`${API_BASE}sales-orders/`);
+    if (!salesResponse.ok) throw new Error('Failed to fetch sales orders');
+    const salesOrders = await salesResponse.json();
+    
+    const customersResponse = await fetch(`${API_BASE}customers/`);
+    let customers = [];
+    if (customersResponse.ok) {
+      customers = await customersResponse.json();
+    }
+    
+    const usersResponse = await fetch(`${API_BASE}users/`);
+    let users = [];
+    if (usersResponse.ok) {
+      users = await usersResponse.json();
+    }
+    
+    const customerMap = {};
+    customers.forEach(customer => {
+      customerMap[customer.id] = customer.name;
+    });
+    
+    const userMap = {};
+    users.forEach(user => {
+      userMap[user.id] = user.username || user.email;
+    });
+    
+    let filteredData = salesOrders;
+    if (filters.start_date && filters.end_date) {
+      filteredData = filterDataByDateRange(salesOrders, 'order_date', filters.start_date, filters.end_date);
+    }
+    
+    const excelData = filteredData.map((order, index) => ({
+      'Sr. No.': index + 1,
+      'Order ID': order.id,
+      'Customer': order.customer_id ? (customerMap[order.customer_id] || 'Unknown') : 'Walk-in',
+      'User': userMap[order.user_id] || 'Unknown',
+      'Date': new Date(order.order_date).toLocaleDateString(),
+      'Amount': `Rs ${parseFloat(order.grand_total || 0).toFixed(2)}`,
+      'Status': order.payment_status || 'pending'
+    }));
+    
+    const ws = XLSX.utils.json_to_sheet(excelData);
+    const header = [
+      ['Sales Report'],
+      [`Period: ${filters.start_date} to ${filters.end_date}`],
+      [''],
+      Object.keys(excelData[0] || {})
+    ];
+    
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.sheet_add_aoa(ws, header, { origin: 'A1' });
+    
+    XLSX.utils.book_append_sheet(wb, ws, 'Sales Report');
+    const filename = `Sales_Report_${filters.start_date}_to_${filters.end_date}.xlsx`;
+    XLSX.writeFile(wb, filename);
+    
+    showAlert('Sales report exported successfully!', 'success');
+    
+  } catch (error) {
+    console.error('Error exporting sales report:', error);
+    showAlert('Error exporting sales report. Please try again.', 'danger');
+  }
+}
+
+async function exportStockReport() {
+  try {
+    const productsResponse = await fetch(`${API_BASE}products/`);
+    if (!productsResponse.ok) throw new Error('Failed to fetch products');
+    const products = await productsResponse.json();
+    
+    const excelData = products.map((product, index) => {
+      let status = '';
+      if (product.stock_quantity === 0) {
+        status = 'Out of Stock';
+      } else if (product.stock_quantity <= (product.low_stock_threshold || 10)) {
+        status = 'Low Stock';
+      } else {
+        status = 'In Stock';
+      }
+      
+      return {
+        'Sr. No.': index + 1,
+        'Product Name': product.name,
+        'SKU': product.sku || 'N/A',
+        'Current Stock': product.stock_quantity,
+        'Low Stock Level': product.low_stock_threshold || 10,
+        'Status': status,
+        'Purchase Price': `Rs ${parseFloat(product.purchase_price || 0).toFixed(2)}`,
+        'Selling Price': `Rs ${parseFloat(product.selling_price || 0).toFixed(2)}`
+      };
+    });
+    
+    const totalProducts = products.length;
+    const inStockCount = products.filter(p => p.stock_quantity > 0 && p.stock_quantity > (p.low_stock_threshold || 10)).length;
+    const lowStockCount = products.filter(p => p.stock_quantity > 0 && p.stock_quantity <= (p.low_stock_threshold || 10)).length;
+    const outOfStockCount = products.filter(p => p.stock_quantity === 0).length;
+    
+    const ws = XLSX.utils.json_to_sheet(excelData);
+    const header = [
+      ['Stock Report'],
+      [`Generated: ${new Date().toLocaleDateString()}`],
+      [''],
+      [`Total Products: ${totalProducts} | In Stock: ${inStockCount} | Low Stock: ${lowStockCount} | Out of Stock: ${outOfStockCount}`],
+      [''],
+      Object.keys(excelData[0] || {})
+    ];
+    
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.sheet_add_aoa(ws, header, { origin: 'A1' });
+    
+    XLSX.utils.book_append_sheet(wb, ws, 'Stock Report');
+    const filename = `Stock_Report_${new Date().toISOString().split('T')[0]}.xlsx`;
+    XLSX.writeFile(wb, filename);
+    
+    showAlert('Stock report exported successfully!', 'success');
+    
+  } catch (error) {
+    console.error('Error exporting stock report:', error);
+    showAlert('Error exporting stock report. Please try again.', 'danger');
+  }
+}
+
+async function exportCustomerReport(filters) {
+  try {
+    const [customersResponse, salesResponse] = await Promise.all([
+      fetch(`${API_BASE}customers/`),
+      fetch(`${API_BASE}sales-orders/`)
+    ]);
+    
+    if (!customersResponse.ok || !salesResponse.ok) {
+      throw new Error('Failed to fetch data');
+    }
+    
+    const customers = await customersResponse.json();
+    const salesOrders = await salesResponse.json();
+    
+    let filteredSalesOrders = salesOrders;
+    if (filters.start_date && filters.end_date) {
+      filteredSalesOrders = filterDataByDateRange(salesOrders, 'order_date', filters.start_date, filters.end_date);
+    }
+    
+    const customerStats = {};
+    customers.forEach(customer => {
+      customerStats[customer.id] = {
+        totalOrders: 0,
+        totalSpent: 0
+      };
+    });
+    
+    filteredSalesOrders.forEach(order => {
+      if (order.customer_id && customerStats[order.customer_id]) {
+        customerStats[order.customer_id].totalOrders++;
+        customerStats[order.customer_id].totalSpent += parseFloat(order.grand_total || 0);
+      }
+    });
+    
+    const excelData = customers.map((customer, index) => {
+      const stats = customerStats[customer.id] || { totalOrders: 0, totalSpent: 0 };
+      
+      return {
+        'Sr. No.': index + 1,
+        'Customer Name': customer.name,
+        'Phone': customer.phone || 'N/A',
+        'Email': customer.email || 'N/A',
+        'Total Orders': stats.totalOrders,
+        'Total Spent': `Rs ${stats.totalSpent.toFixed(2)}`,
+        'Created Date': new Date(customer.created_at).toLocaleDateString()
+      };
+    });
+    
+    const totalCustomers = customers.length;
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const newCustomers = customers.filter(customer => {
+      const createdDate = new Date(customer.created_at);
+      return createdDate >= thirtyDaysAgo;
+    }).length;
+    const activeCustomers = customers.filter(customer => 
+      customerStats[customer.id].totalOrders > 0
+    ).length;
+    
+    const ws = XLSX.utils.json_to_sheet(excelData);
+    const header = [
+      ['Customer Report'],
+      [`Period: ${filters.start_date || 'All Time'} to ${filters.end_date || 'Today'}`],
+      [''],
+      [`Total Customers: ${totalCustomers} | New Customers (Last 30 Days): ${newCustomers} | Active Customers: ${activeCustomers}`],
+      [''],
+      Object.keys(excelData[0] || {})
+    ];
+    
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.sheet_add_aoa(ws, header, { origin: 'A1' });
+    
+    XLSX.utils.book_append_sheet(wb, ws, 'Customer Report');
+    const filename = `Customer_Report_${filters.start_date || 'All'}_to_${filters.end_date || 'Today'}.xlsx`;
+    XLSX.writeFile(wb, filename);
+    
+    showAlert('Customer report exported successfully!', 'success');
+    
+  } catch (error) {
+    console.error('Error exporting customer report:', error);
+    showAlert('Error exporting customer report. Please try again.', 'danger');
+  }
+}
+
+async function exportExpenseReport(filters) {
+  try {
+    const [categoriesResponse, expensesResponse] = await Promise.all([
+      fetch(`${API_BASE}expense-categories/`),
+      fetch(`${API_BASE}expenses/`)
+    ]);
+    
+    if (!categoriesResponse.ok || !expensesResponse.ok) {
+      throw new Error('Failed to fetch data');
+    }
+    
+    const categories = await categoriesResponse.json();
+    const expenses = await expensesResponse.json();
+    
+    const categoryMap = {};
+    categories.forEach(category => {
+      categoryMap[category.id] = category.name;
+    });
+    
+    let filteredData = expenses;
+    if (filters.start_date && filters.end_date) {
+      filteredData = filterDataByDateRange(expenses, 'expense_date', filters.start_date, filters.end_date);
+    }
+    
+    const excelData = filteredData.map((expense, index) => {
+      const categoryName = expense.expense_category_id ? 
+        (categoryMap[expense.expense_category_id] || 'Unknown') : 'General';
+      
+      return {
+        'Sr. No.': index + 1,
+        'Category': categoryName,
+        'Description': expense.description || 'No description',
+        'Amount': `Rs ${parseFloat(expense.amount || 0).toFixed(2)}`,
+        'Date': formatDateForComparison(expense.expense_date)
+      };
+    });
+    
+    const totalExpenses = filteredData.reduce((sum, expense) => sum + parseFloat(expense.amount || 0), 0);
+    let avgDailyExpense = 0;
+    if (filters.start_date && filters.end_date) {
+      const startDate = new Date(filters.start_date);
+      const endDate = new Date(filters.end_date);
+      const daysDiff = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
+      avgDailyExpense = totalExpenses / daysDiff;
+    }
+    
+    const ws = XLSX.utils.json_to_sheet(excelData);
+    const header = [
+      ['Expense Report'],
+      [`Period: ${filters.start_date || 'All Time'} to ${filters.end_date || 'Today'}`],
+      [''],
+      [`Total Expenses: Rs ${totalExpenses.toFixed(2)} | Average Daily Expense: Rs ${avgDailyExpense.toFixed(2)}`],
+      [''],
+      Object.keys(excelData[0] || {})
+    ];
+    
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.sheet_add_aoa(ws, header, { origin: 'A1' });
+    
+    XLSX.utils.book_append_sheet(wb, ws, 'Expense Report');
+    const filename = `Expense_Report_${filters.start_date || 'All'}_to_${filters.end_date || 'Today'}.xlsx`;
+    XLSX.writeFile(wb, filename);
+    
+    showAlert('Expense report exported successfully!', 'success');
+    
+  } catch (error) {
+    console.error('Error exporting expense report:', error);
+    showAlert('Error exporting expense report. Please try again.', 'danger');
+  }
+}
+
+async function exportProfitLossReport(filters) {
+  try {
+    const [salesItemsResponse, salesOrdersResponse, productsResponse, expensesResponse, customersResponse, usersResponse] = await Promise.all([
+      fetch(`${API_BASE}sales-order-items/`),
+      fetch(`${API_BASE}sales-orders/`),
+      fetch(`${API_BASE}products/`),
+      fetch(`${API_BASE}expenses/`),
+      fetch(`${API_BASE}customers/`),
+      fetch(`${API_BASE}users/`)
+    ]);
+    
+    if (!salesItemsResponse.ok || !salesOrdersResponse.ok || !productsResponse.ok || !expensesResponse.ok) {
+      throw new Error('Failed to fetch data');
+    }
+    
+    const salesItems = await salesItemsResponse.json();
+    const salesOrders = await salesOrdersResponse.json();
+    const products = await productsResponse.json();
+    const expenses = await expensesResponse.json();
+    const customers = customersResponse.ok ? await customersResponse.json() : [];
+    const users = usersResponse.ok ? await usersResponse.json() : [];
+    
+    const productMap = {};
+    products.forEach(product => {
+      productMap[product.id] = {
+        name: product.name,
+        purchase_price: parseFloat(product.purchase_price || 0),
+        selling_price: parseFloat(product.selling_price || 0)
+      };
+    });
+
+    const customerMap = {};
+    customers.forEach(customer => {
+      customerMap[customer.id] = {
+        name: customer.name,
+        phone: customer.phone || 'N/A',
+        email: customer.email || 'N/A'
+      };
+    });
+
+    const userMap = {};
+    users.forEach(user => {
+      userMap[user.id] = {
+        name: user.username || user.email,
+        email: user.email,
+        role: user.role || 'user'
+      };
+    });
+    
+    let filteredSalesOrders = salesOrders;
+    if (filters.start_date && filters.end_date) {
+      filteredSalesOrders = filterDataByDateRange(salesOrders, 'order_date', filters.start_date, filters.end_date);
+    }
+    
+    const filteredOrderIds = filteredSalesOrders.map(order => order.id);
+    
+    const filteredSalesItems = salesItems.filter(item => 
+      filteredOrderIds.includes(item.sales_order_id)
+    );
+    
+    let filteredExpenses = expenses;
+    if (filters.start_date && filters.end_date) {
+      filteredExpenses = filterDataByDateRange(expenses, 'expense_date', filters.start_date, filters.end_date);
+    }
+    
+    const totalRevenue = filteredSalesOrders.reduce((sum, order) => sum + parseFloat(order.grand_total || 0), 0);
+    
+    let totalCost = 0;
+    const orderItemAmounts = {};
+    const orderItems = {};
+    
+    filteredSalesItems.forEach(item => {
+      const orderId = item.sales_order_id;
+      const quantity = parseFloat(item.quantity || 0);
+      const unitPrice = parseFloat(item.unit_price || 0);
+      const itemAmount = quantity * unitPrice;
+
+      if (!orderItemAmounts[orderId]) {
+        orderItemAmounts[orderId] = 0;
+        orderItems[orderId] = [];
+      }
+      orderItemAmounts[orderId] += itemAmount;
+      orderItems[orderId].push({
+        product_id: item.product_id,
+        quantity: quantity,
+        itemAmount: itemAmount
+      });
+    });
+
+    filteredSalesOrders.forEach(order => {
+      const orderId = order.id;
+      const orderGrandTotal = parseFloat(order.grand_total || 0);
+      const itemsTotalAmount = orderItemAmounts[orderId] || 0;
+
+      if (itemsTotalAmount > 0 && orderItems[orderId]) {
+        orderItems[orderId].forEach(item => {
+          const product = productMap[item.product_id];
+          if (!product) return;
+          const cost = item.quantity * product.purchase_price;
+          totalCost += cost;
+        });
+      }
+    });
+    
+    const totalExpenses = filteredExpenses.reduce((sum, expense) => sum + parseFloat(expense.amount || 0), 0);
+    const grossProfit = totalRevenue - totalCost;
+    const netProfit = grossProfit - totalExpenses;
+    const profitMargin = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
+    
+    const summaryData = [
+      ['Profit & Loss Report'],
+      [`Period: ${filters.start_date} to ${filters.end_date}`],
+      [''],
+      ['Summary', 'Amount (Rs)'],
+      ['Total Revenue', totalRevenue.toFixed(2)],
+      ['Product Cost', totalCost.toFixed(2)],
+      ['Gross Profit', grossProfit.toFixed(2)],
+      ['Total Expenses', totalExpenses.toFixed(2)],
+      ['Net Profit/Loss', netProfit.toFixed(2)],
+      ['Profit Margin', `${profitMargin.toFixed(1)}%`]
+    ];
+    
+    const ws = XLSX.utils.aoa_to_sheet(summaryData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Profit & Loss Report');
+    
+    const filename = `Profit_Loss_Report_${filters.start_date}_to_${filters.end_date}.xlsx`;
+    XLSX.writeFile(wb, filename);
+    
+    showAlert('Profit & Loss report exported successfully!', 'success');
+    
+  } catch (error) {
+    console.error('Error exporting profit & loss report:', error);
+    showAlert('Error exporting profit & loss report. Please try again.', 'danger');
+  }
+}
+
+async function exportUserReport(filters) {
+  try {
+    const [usersResponse, salesResponse] = await Promise.all([
+      fetch(`${API_BASE}users/`),
+      fetch(`${API_BASE}sales-orders/`)
+    ]);
+    
+    if (!usersResponse.ok || !salesResponse.ok) {
+      throw new Error('Failed to fetch data');
+    }
+    
+    const users = await usersResponse.json();
+    const salesOrders = await salesResponse.json();
+    
+    let filteredSalesOrders = salesOrders;
+    if (filters && filters.start_date && filters.end_date) {
+      filteredSalesOrders = filterDataByDateRange(salesOrders, 'order_date', filters.start_date, filters.end_date);
+    }
+    
+    const userStats = {};
+    users.forEach(user => {
+      userStats[user.id] = {
+        username: user.username || user.email,
+        email: user.email,
+        role: user.role || 'user',
+        totalOrders: 0,
+        totalSales: 0,
+        avgOrderValue: 0
+      };
+    });
+    
+    filteredSalesOrders.forEach(order => {
+      if (order.user_id && userStats[order.user_id]) {
+        userStats[order.user_id].totalOrders++;
+        userStats[order.user_id].totalSales += parseFloat(order.grand_total || 0);
+      }
+    });
+    
+    Object.keys(userStats).forEach(userId => {
+      const stats = userStats[userId];
+      stats.avgOrderValue = stats.totalOrders > 0 ? stats.totalSales / stats.totalOrders : 0;
+    });
+    
+    const excelData = users.map((user, index) => {
+      const stats = userStats[user.id] || { totalOrders: 0, totalSales: 0, avgOrderValue: 0 };
+      
+      return {
+        'Sr. No.': index + 1,
+        'User Name': stats.username,
+        'Email': stats.email,
+        'Role': stats.role,
+        'Total Orders': stats.totalOrders,
+        'Total Sales': `Rs ${stats.totalSales.toFixed(2)}`,
+        'Average Order Value': `Rs ${stats.avgOrderValue.toFixed(2)}`,
+        'Created Date': new Date(user.created_at).toLocaleDateString(),
+        'Status': user.is_active ? 'Active' : 'Inactive'
+      };
+    });
+    
+    const totalUsers = users.length;
+    const activeUsers = users.filter(user => user.is_active).length;
+    const totalUserSales = users.reduce((sum, user) => 
+      sum + userStats[user.id].totalSales, 0
+    );
+    
+    const ws = XLSX.utils.json_to_sheet(excelData);
+    const header = [
+      ['User Report'],
+      [`Period: ${filters.start_date || 'All Time'} to ${filters.end_date || 'Today'}`],
+      [''],
+      [`Total Users: ${totalUsers} | Active Users: ${activeUsers} | Total User Sales: Rs ${totalUserSales.toFixed(2)}`],
+      [''],
+      Object.keys(excelData[0] || {})
+    ];
+    
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.sheet_add_aoa(ws, header, { origin: 'A1' });
+    
+    XLSX.utils.book_append_sheet(wb, ws, 'User Report');
+    const filename = `User_Report_${filters.start_date || 'All'}_to_${filters.end_date || 'Today'}.xlsx`;
+    XLSX.writeFile(wb, filename);
+    
+    showAlert('User report exported successfully!', 'success');
+    
+  } catch (error) {
+    console.error('Error exporting user report:', error);
+    showAlert('Error exporting user report. Please try again.', 'danger');
+  }
+}
+
+function renderPagination(containerId, totalPages, currentPage, onPageChange) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  
+  for (let i = 1; i <= totalPages; i++) {
+    const li = document.createElement('li');
+    li.className = `page-item ${i === currentPage ? 'active' : ''}`;
+    li.innerHTML = `<a class="page-link" href="#">${i}</a>`;
+    li.querySelector('a').addEventListener('click', (e) => {
+      e.preventDefault();
+      onPageChange(i);
+    });
+    container.appendChild(li);
+  }
+}
+
+function getStatusBadge(status) {
+  switch(status) {
+    case 'paid': return 'bg-success';
+    case 'partial': return 'bg-warning';
+    case 'pending': return 'bg-danger';
+    default: return 'bg-secondary';
+  }
+}
+
+window.onload = function() {
+  document.getElementById('dashboardDateFilter').style.display = 'block';
+  document.getElementById('mainFilterSection').style.display = 'none';
+  
+  setTimeout(() => {
+    updateDashboardDates();
+    loadDashboard();
+  }, 100);
+};
+
+</script>
+</body>
+</html>

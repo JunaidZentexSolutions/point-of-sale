@@ -1,0 +1,5315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>POS — Sales Orders & Invoice</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+<style>
+/* === GLOBAL === */
+body { 
+  background:#f5f6fa; 
+  font-family:"Segoe UI",sans-serif; 
+  overflow-x:hidden; 
+  font-size:14px; 
+  color:#333;
+  margin:0;
+}
+
+/* Sidebar */
+#sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 100vh;
+  background: #0d6efd;
+  color: #fff;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(0);
+  transition: transform .35s ease;
+  overflow: hidden;
+}
+
+#sidebar .sidebar-header {
+  padding: 1rem;
+  font-weight: bold;
+  text-align: center;
+  border-bottom: 1px solid rgba(255,255,255,.2);
+  flex-shrink: 0;
+}
+
+#sidebar .nav-wrapper {
+  flex: 1;
+  overflow-y: auto;
+  padding: .5rem 0;
+}
+
+#sidebar .nav-link {
+  color: #fff;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  font-size: .95rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+#sidebar .nav-link:hover,
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.2);
+}
+
+@media (max-width: 992px) {
+  #sidebar {
+    transform: translateX(0);
+  }
+  #sidebar.show {
+    transform: translateX(-100%);
+  }
+}
+
+#sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.35);
+  z-index: 1040;
+}
+
+#sidebar.show ~ #sidebar-overlay {
+  display: block;
+}
+
+#main-content {
+  margin-left: 240px;
+  transition: margin-left .35s ease;
+}
+
+@media (max-width: 992px) {
+  #main-content {
+    margin-left: 0;
+  }
+}
+
+.navbar { 
+  background:#fff; 
+  box-shadow:0 2px 6px rgba(0,0,0,.1); 
+  position:sticky; 
+  top:0; 
+  z-index:1030; 
+  flex-wrap:wrap; 
+  font-family:"Segoe UI",sans-serif; 
+}
+
+#top-actions { 
+  display:flex; 
+  align-items:center; 
+  gap:8px; 
+  margin-left:auto; 
+}
+
+#sidebarToggle { 
+  display:none; 
+}
+
+@media(max-width:992px){ 
+  #sidebarToggle { 
+    display:inline-flex !important; 
+    order:1; 
+    margin-left:5px; 
+  } 
+}
+
+.card { 
+  border:none; 
+  border-radius:10px; 
+  box-shadow:0 4px 12px rgba(0,0,0,.08); 
+}
+
+.card h4 { 
+  font-family:"Segoe UI",sans-serif; 
+  font-weight:600; 
+  font-size:1.125rem; 
+  color:#0d3a66; 
+}
+
+.table thead th { 
+  background:#dbe9ff; 
+  font-weight:900; 
+  font-family:"Segoe UI",sans-serif; 
+  font-size:0.9rem; 
+  color:#0d3a66; 
+}
+
+.table-hover tbody tr:hover { 
+  background-color:#e6f0ff; 
+  transition: background-color .2s; 
+}
+
+.btn-primary, .btn-outline-primary { 
+  border-radius:8px; 
+  font-weight:500; 
+  font-size:0.875rem; 
+  display:flex; 
+  align-items:center; 
+  justify-content:center; 
+  gap:4px; 
+  padding:0.375rem 0.75rem; 
+}
+
+.form-control, .form-select { 
+  border-radius:8px; 
+  font-size:0.875rem; 
+}
+
+.modal-content { 
+  border-radius:14px; 
+  box-shadow:0 6px 20px rgba(0,0,0,.15); 
+  font-family:"Segoe UI",sans-serif; 
+}
+
+.modal-header { 
+  background:#f8f9fb; 
+  border-bottom:1px solid #e5e5e5; 
+  font-weight:600; 
+  font-size:1rem; 
+}
+
+.alert { 
+  border-radius:8px; 
+  font-size:0.875rem; 
+  animation:pop .3s ease; 
+}
+
+@keyframes pop { 
+  from {transform:scale(.95); opacity:0;} 
+  to {transform:scale(1); opacity:1;} 
+}
+
+.btn-action { 
+  transition: transform .2s; 
+}
+
+.btn-action:hover { 
+  transform:scale(1.1); 
+}
+
+.pagination { 
+  justify-content:flex-end; 
+}
+
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.3);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  font-weight: 600;
+  position: relative;
+}
+
+#sidebar .nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 60%;
+  background: white;
+  border-radius: 0 2px 2px 0;
+}
+
+#sidebar .nav-link:hover {
+  background: rgba(255,255,255,.2);
+}
+
+#error-message { 
+  color:red; 
+  font-size:0.85rem; 
+  margin-top:5px; 
+  display:none; 
+}
+
+#btn-refresh, #btn-new { 
+  background:#fff; 
+  color:#0d6efd; 
+  border:1px solid #0d6efd; 
+  display:flex; 
+  align-items:center; 
+  gap:4px; 
+  font-weight:500; 
+  padding:0.375rem 0.75rem; 
+  border-radius:8px; 
+}
+
+#btn-refresh:hover, #btn-new:hover { 
+  background:#0d6efd; 
+  color:#fff; 
+}
+
+.product-search {
+  position:relative;
+}
+
+.search-suggestions {
+  position:absolute;
+  background:#fff;
+  border:1px solid #e5e7eb;
+  width:100%;
+  max-height:220px;
+  overflow-y:auto;
+  z-index:1200;
+  box-shadow:0 6px 18px rgba(2,6,23,0.06);
+  border-radius:8px;
+  top:100%;
+  left:0;
+}
+
+.search-suggestions div {
+  padding:8px 10px;
+  cursor:pointer;
+  white-space:normal;
+  font-size:13px;
+  border-bottom:1px solid #f1f1f1;
+}
+
+.search-suggestions div:hover,
+.search-suggestions .focused {
+  background:#0055ff;
+  color: white;
+}
+
+.alert-fixed {
+  position:fixed;
+  top:16px;
+  right:16px;
+  z-index:2000;
+  min-width:260px;
+}
+
+.invoice-box {
+  display:none;
+  max-width:900px;
+  margin:0 auto;
+  padding:28px;
+  background:#fff;
+  border-radius:10px;
+  box-shadow:0 6px 20px rgba(2,6,23,0.06);
+}
+
+.company-header-new {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 5px;
+  align-items: center;
+  margin-bottom: 5px;
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 5px;
+}
+
+.company-logo-left {
+  text-align: center;
+}
+
+.company-details-right {
+  text-align: right;
+}
+
+.company-details-right h4 {
+  margin: 0 0 3px 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: #0d3a66;
+}
+
+.company-contact-info {
+  font-size: 13px;
+  color: #333;
+  line-height: 1.3;
+}
+
+.company-contact-info div {
+  margin-bottom: 2px;
+}
+
+.company-contact-info .address-line {
+  display: block;
+  line-height: 1.3;
+}
+
+.invoice-meta {
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  margin-bottom:8px !important; 
+  padding: 0 !important;
+}
+
+.invoice-box table {
+  width:100%;
+  border-collapse:collapse;
+}
+
+.invoice-box table th, 
+.invoice-box table td {
+  padding:4px 3px !important; 
+  border:1px solid #e5e7eb;
+  font-size:17px;
+}
+
+.invoice-box table th {
+  background:#f7fafc;
+  font-weight:600 !important;
+}
+
+.totals {
+  margin-top:10px !important; 
+  font-size:16px;
+}
+
+.no-print {
+  display:inline-block;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.invoice-summary {
+  margin-top: 10px !important;
+  padding: 6px !important;
+  background: #f8f9fa;
+  border-radius: 6px;
+  font-size: 12px;
+  border: none !important;
+}
+
+.invoice-summary .summary-item {
+  margin-right: 15px;
+  display: inline-block;
+}
+
+.invoice-summary .summary-item strong {
+  color: #0d3a66;
+}
+
+.thank-you-message {
+  text-align: center;
+  margin-top: 10px !important;
+  padding-top: 10px !important;
+  border-top: 1px solid #e5e7eb;
+  font-size: 14px;
+  color: #333;
+  font-weight: 500;
+  font-family: 'Jameel Noori Nastaleeq', 'Noto Nastaliq Urdu', 'Arial', sans-serif;
+  direction: rtl;
+  unicode-bidi: embed;
+}
+
+/* === PRINT STYLES === */
+@media print{
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    text-rendering: geometricPrecision !important;
+    -webkit-font-smoothing: antialiased !important;
+    -moz-osx-font-smoothing: grayscale !important;
+    font-smooth: always !important;
+  }
+  
+  html, body {
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    font-size: 12px !important;
+    font-family: "Arial", "Helvetica", sans-serif !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+  
+  #sidebar, .no-print, #salesOrderSection, .navbar, 
+  #btn-refresh, #sidebarToggle, #alertContainer,
+  .btn-primary, .btn-secondary, .btn-success, .btn-info,
+  #printBtn, #cancelInvoiceBtn, #lastPriceToggleBtn, .last-price-status,
+  .f2-helper, .f3-helper, .f5-helper {
+    display: none !important;
+  }
+  
+  #main-content {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+  
+  .company-header-new {
+    display: grid !important;
+    grid-template-columns: 70px 1fr !important;
+    gap: 3px !important;
+    margin-bottom: 3px !important;
+    border-bottom: 1px solid #000 !important;
+    padding-bottom: 3px !important;
+    align-items: center !important;
+  }
+
+  .company-logo-left {
+    text-align: center !important;
+    width: 70px !important;
+    height: 70px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-width: 70px !important;
+    min-height: 70px !important;
+  }
+
+  .company-logo-left img {
+    max-width: 70px !important;
+    max-height: 70px !important;
+    min-width: 70px !important;
+    min-height: 70px !important;
+    width: 70px !important;
+    height: 70px !important;
+    object-fit: contain !important;
+    image-rendering: crisp-edges !important;
+    display: block !important;
+  }
+  
+  .company-details-right h4 {
+    font-size: 14px !important;
+    margin: 0 0 1px 0 !important;
+    font-weight: 600 !important;
+    letter-spacing: 0 !important;
+    line-height: 1 !important;
+  }
+  
+  .company-contact-info {
+    font-size: 9px !important;
+    line-height: 1 !important;
+    text-align: right !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  
+  .company-contact-info div {
+    margin-bottom: 1px !important;
+  }
+  
+  .company-contact-info .address-line {
+    font-size: 9px !important;
+    line-height: 1 !important;
+  }
+  
+  .invoice-box {
+    display: block !important;
+    width: 80mm !important;
+    max-width: 80mm !important;
+    min-width: 80mm !important;
+    margin: 0 auto !important;
+    padding: 0.5mm !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    page-break-inside: avoid;
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+    background: white !important;
+    color: black !important;
+    -webkit-print-color-adjust: exact;
+  }
+  
+  .invoice-box * {
+    color: black !important;
+    font-weight: normal !important;
+    text-shadow: none !important;
+    -webkit-text-stroke: 0 !important;
+    stroke: none !important;
+    filter: none !important;
+  }
+  
+  .print-table tbody tr {
+    border-bottom: 0.5px solid #000 !important;
+  }
+  
+  .print-table tbody tr td {
+    border: none !important;
+    border-bottom: 0.5px solid #000 !important;
+  }
+  
+  .print-table thead th {
+    border: none !important;
+    border-bottom: 0.5px solid #000 !important;
+  }
+  
+  .invoice-meta {
+    margin-bottom: 2px !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    border-bottom: 0.5px solid #000 !important;
+    padding-bottom: 2px !important;
+  }
+  
+  .invoice-meta .left div {
+    font-size: 10px !important;
+    margin-bottom: 1px !important;
+    line-height: 1 !important;
+    padding: 0 !important;
+  }
+  
+  .invoice-box table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+    margin: 1px 0 !important;
+  }
+  
+  .invoice-box table th,
+  .invoice-box table td {
+    padding: 1px 1px !important;
+    border: none !important;
+    border-bottom: 0.5px solid #000 !important;
+    font-size: 12px !important;
+    line-height: 1 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    word-wrap: break-word !important;
+    vertical-align: top !important;
+    font-weight: normal !important;
+  }
+  
+  .invoice-box table th {
+    background: #f0f0f0 !important;
+    font-size: 10px !important;
+    font-weight: 600 !important;
+    -webkit-print-color-adjust: exact;
+    border-bottom: 1px solid #000 !important;
+  }
+  
+  .invoice-box table th:nth-child(1),
+  .invoice-box table td:nth-child(1) {
+    width: 8% !important;
+    min-width: 8mm !important;
+    text-align: center !important;
+    font-size: 12px !important;
+  }
+  
+  .invoice-box table th:nth-child(2),
+  .invoice-box table td:nth-child(2) {
+    width: 50% !important;
+    min-width: 35mm !important;
+    text-align: left !important;
+    font-size: 12px !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    max-width: 35mm !important;
+  }
+  
+  .invoice-box table th:nth-child(3),
+  .invoice-box table td:nth-child(3) {
+    width: 12% !important;
+    min-width: 10mm !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    font-size: 12px !important;
+    padding: 1px !important;
+    text-align: center !important;
+  }
+  
+  .invoice-box table th:nth-child(4),
+  .invoice-box table td:nth-child(4) {
+    width: 10% !important;
+    min-width: 8mm !important;
+    text-align: center !important;
+    font-size: 12px !important;
+  }
+  
+  .invoice-box table th:nth-child(5),
+  .invoice-box table td:nth-child(5) {
+    width: 10% !important;
+    min-width: 10mm !important;
+    text-align: right !important;
+    font-size: 12px !important;
+  }
+  
+  .invoice-box table th:nth-child(6),
+  .invoice-box table td:nth-child(6) {
+    width: 10% !important;
+    min-width: 10mm !important;
+    text-align: right !important;
+    font-size: 12px !important;
+  }
+  
+  .invoice-summary {
+    margin-top: 1px !important;
+    padding: 1px !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    font-size: 9px !important;
+  }
+  
+  .invoice-summary .summary-item {
+    margin-right: 5px !important;
+    display: inline-block !important;
+  }
+  
+  .invoice-totals-container {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: flex-start !important;
+    margin-top: 1px !important;
+    gap: 2px !important;
+    border-top: 0.5px solid #000 !important;
+    padding-top: 1px !important;
+  }
+  
+  .invoice-totals-left {
+    flex: 1 !important;
+  }
+  
+  .invoice-totals-right {
+    width: 48% !important;
+  }
+  
+  .totals-right-aligned {
+    text-align: right !important;
+    font-size: 10px !important;
+  }
+  
+  .totals-right-aligned div {
+    margin-bottom: 1px !important;
+    line-height: 1 !important;
+    font-size: 10px !important;
+  }
+  
+  .totals-right-aligned hr {
+    margin: 1px 0 !important;
+    border-top: 0.5px solid #000 !important;
+  }
+  
+  .totals-right-aligned .grand-total {
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    color: #000 !important;
+  }
+  
+  .invoice-payment-details {
+    display: block !important;
+    margin-top: 1px !important;
+    padding-top: 1px !important;
+    border-top: 0.5px solid #000 !important;
+    font-size: 9px !important;
+  }
+  
+  .invoice-payment-details div {
+    margin-bottom: 1px !important;
+    line-height: 1 !important;
+    font-size: 9px !important;
+  }
+  
+  .thank-you-message {
+    text-align: center !important;
+    margin-top: 2px !important;
+    padding-top: 2px !important;
+    border-top: 0.5px solid #000 !important;
+    font-size: 11px !important;
+    color: #000 !important;
+    font-weight: 500 !important;
+    font-family: 'Jameel Noori Nastaleeq', 'Noto Nastaliq Urdu', 'Arial', sans-serif !important;
+    direction: rtl !important;
+    unicode-bidi: embed !important;
+  }
+  
+  .no-print,
+  .company-tagline-hide-if-default {
+    display: none !important;
+  }
+  
+  .invoice-box * {
+    visibility: visible !important;
+  }
+  
+  #invoiceSection {
+    display: block !important;
+    position: relative !important;
+    top: 0 !important;
+    left: 0 !important;
+  }
+  
+  @page {
+    size: 80mm auto;
+    margin: 1mm 0mm;
+  }
+}
+
+.search-suggestions { 
+  outline: none; 
+}
+
+.stock-warning { 
+  color: #dc3545;
+  font-size: 12px; 
+  font-weight:500; 
+  background-color: #f8f9fa;
+  padding: 4px 8px;
+  border-radius: 4px;
+  margin-top: 4px;
+  border: 1px solid #f5c6cb;
+  display: none;
+}
+
+.customer-field-warning {
+  border-color: #dc3545 !important;
+  border-width: 2px !important;
+}
+
+.user-field-warning {
+  border-color: #dc3545 !important;
+  border-width: 2px !important;
+}
+
+.last-price-button {
+  display: none !important;
+}
+
+#lastPriceToggleBtn {
+  background: #198754;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+  margin-top: 8px;
+  width: 100%;
+}
+
+#lastPriceToggleBtn:hover {
+  background: #157347;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+}
+
+#lastPriceToggleBtn.active {
+  background: #dc3545;
+}
+
+#lastPriceToggleBtn.active i {
+  transform: rotate(180deg);
+}
+
+#lastPriceToggleBtn i {
+  font-size: 12px;
+  transition: transform 0.2s ease;
+}
+
+#lastPriceToggleBtn .toggle-text {
+  margin-left: 4px;
+}
+
+#lastPriceToggleBtn.loading {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.product-search .search-suggestions {
+  position: absolute;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  width: 100%;
+  max-height: 300px;
+  overflow-y: auto;
+  z-index: 1200;
+  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.12);
+  border-radius: 8px;
+  top: 100%;
+  left: 0;
+  margin-top: 4px;
+  display: none;
+  scrollbar-width: thin;
+  scrollbar-color: #c1c1c1 #f5f5f5;
+}
+
+.product-search .search-suggestions::-webkit-scrollbar {
+  width: 6px;
+}
+
+.product-search .search-suggestions::-webkit-scrollbar-track {
+  background: #f5f5f5;
+  border-radius: 4px;
+}
+
+.product-search .search-suggestions::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 4px;
+}
+
+.product-search .search-suggestions::-webkit-scrollbar-thumb:hover {
+  background: #3700fd;
+}
+
+.product-search .search-suggestions div {
+  padding: 10px 12px;
+  cursor: pointer;
+  white-space: normal;
+  font-size: 13px;
+  border-bottom: 1px solid #f1f1f1;
+  transition: background-color 0.2s;
+}
+
+.product-search .search-suggestions .product-suggestion {
+  padding: 10px 12px;
+  border-bottom: 1px solid #f1f1f1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 50px;
+}
+
+.product-search .search-suggestions .product-suggestion:hover {
+  background: #f8f9fa;
+}
+
+.product-search .search-suggestions .product-suggestion .product-name {
+  font-weight: 600;
+  color: #212529;
+  font-size: 12px;
+  line-height: 1.2;
+  margin-bottom: 2px;
+}
+
+.product-search .search-suggestions .product-suggestion .product-details {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  color: #6c757d;
+  margin-top: 2px;
+}
+
+.product-search .search-suggestions .product-suggestion .product-price {
+  color: #198754;
+  font-weight: 600;
+  background: #f0f9ff;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.product-search .search-suggestions .product-suggestion .product-stock {
+  color: #6c757d;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.product-search .search-suggestions .product-suggestion .out-of-stock {
+  color: #dc3545;
+  font-weight: 500;
+  background: #fff5f5;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.product-search .search-suggestions .product-suggestion .in-stock {
+  color: #28a745;
+  font-weight: 500;
+  background: #f0fff4;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.product-search .search-suggestions .product-suggestion .product-code {
+  color: #6c757d;
+  font-size: 9px;
+  font-weight: normal;
+  margin-top: 1px;
+  line-height: 1.1;
+}
+
+.product-search .search-suggestions .no-results {
+  padding: 10px;
+  text-align: center;
+  color: #6c757d;
+  font-style: italic;
+  font-size: 11px;
+}
+
+.product-search .search-suggestions .already-added {
+  padding: 10px;
+  text-align: center;
+  color: #dc3545;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.product-search .search-suggestions .already-added-separator {
+  padding: 6px 12px;
+  background: #f8f9fa;
+  color: #6c757d;
+  font-size: 10px;
+  font-weight: 600;
+  border-top: 1px solid #e5e7eb;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+#customerSuggestions {
+  position: absolute;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  width: 100%;
+  max-height: 300px;
+  overflow-y: auto;
+  z-index: 1200;
+  box-shadow: 0 6px 18px rgba(2,6,23,0.12);
+  border-radius: 8px;
+  top: 100%;
+  left: 0;
+  margin-top: 4px;
+  display: none;
+  scrollbar-width: thin;
+  scrollbar-color: #c1c1c1 #f5f5f5;
+}
+
+#customerSuggestions::-webkit-scrollbar {
+  width: 6px;
+}
+
+#customerSuggestions::-webkit-scrollbar-track {
+  background: #f5f5f5;
+  border-radius: 4px;
+}
+
+#customerSuggestions::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 4px;
+}
+
+#customerSuggestions::-webkit-scrollbar-thumb:hover {
+  background: #a1a1a1;
+}
+
+#customerSuggestions div {
+  padding: 10px 12px;
+  cursor: pointer;
+  white-space: normal;
+  font-size: 13px;
+  border-bottom: 1px solid #f1f1f1;
+  transition: background-color 0.2s;
+}
+
+#customerSuggestions div:hover,
+#customerSuggestions .focused {
+  background: #0054fc;
+  color: white;
+}
+
+.customer-suggestion {
+  padding: 10px 12px !important;
+  border-bottom: 1px solid #f1f1f1 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.customer-suggestion .customer-name {
+  font-weight: 600;
+  color: #212529;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.customer-suggestion .customer-address {
+  color: #6c757d;
+  font-size: 11px;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.customer-suggestion .customer-phone {
+  color: #198754;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+#userSuggestions {
+  position: absolute;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  width: 100%;
+  max-height: 300px;
+  overflow-y: auto;
+  z-index: 1200;
+  box-shadow: 0 6px 18px rgba(2,6,23,0.12);
+  border-radius: 8px;
+  top: 100%;
+  left: 0;
+  margin-top: 4px;
+  display: none;
+  scrollbar-width: thin;
+  scrollbar-color: #c1c1c1 #f5f5f5;
+}
+
+#userSuggestions::-webkit-scrollbar {
+  width: 6px;
+}
+
+#userSuggestions::-webkit-scrollbar-track {
+  background: #f5f5f5;
+  border-radius: 4px;
+}
+
+#userSuggestions::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 4px;
+}
+
+#userSuggestions::-webkit-scrollbar-thumb:hover {
+  background: #a1a1a1;
+}
+
+#userSuggestions div {
+  padding: 10px 12px;
+  cursor: pointer;
+  white-space: normal;
+  font-size: 13px;
+  border-bottom: 1px solid #f1f1f1;
+  transition: background-color 0.2s;
+}
+
+#userSuggestions div:hover,
+#userSuggestions .focused {
+  background: #0055ff;
+  color: white;
+}
+
+.price-history-modal .history-item {
+  padding: 10px;
+  border-bottom: 1px solid #e9ecef;
+  margin-bottom: 5px;
+}
+
+.price-history-modal .history-date {
+  font-weight: 500;
+  color: #495057;
+}
+
+.price-history-modal .history-price {
+  color: #198754;
+  font-weight: 600;
+}
+
+.price-history-modal .history-quantity {
+  color: #6c757d;
+  font-size: 12px;
+}
+
+.price-history-modal .no-history {
+  text-align: center;
+  padding: 20px;
+  color: #6c757d;
+  font-style: italic;
+}
+
+.price-warning-box {
+  background-color: #fff3cd;
+  border: 1px solid #ffc107;
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #856404;
+  display: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.price-warning-box i {
+  color: #ffc107;
+}
+
+.price-warning-message {
+  color: #dc3545;
+  font-size: 12px;
+  font-weight: 600;
+  background-color: #fff5f5;
+  padding: 6px 10px;
+  border-radius: 4px;
+  border: 1px solid #f5c6cb;
+  margin-top: 4px;
+  display: none;
+}
+
+.price-warning-message .price-details {
+  font-weight: normal;
+  font-size: 11px;
+  margin-top: 2px;
+  line-height: 1.3;
+}
+
+.loading-spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #f3f3f3;
+  border-top: 2px solid #3498db;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.product-duplicate-warning {
+  color: #dc3545;
+  font-size: 12px;
+  font-weight: 500;
+  margin-top: 4px;
+}
+
+.quantity-zero-warning {
+  border-color: #dc3545 !important;
+  background-color: #fff8f8 !important;
+}
+
+.thermal-invoice {
+  width: 80mm !important;
+  max-width: 80mm !important;
+  padding: 2mm !important;
+}
+
+.thermal-invoice .company-header-new {
+  grid-template-columns: 60px 1fr !important;
+  gap: 3px !important;
+  margin-bottom: 4px !important;
+}
+
+.thermal-invoice .company-details-right h4 {
+  font-size: 13px !important;
+  margin-bottom: 1px !important;
+}
+
+.thermal-invoice .company-contact-info {
+  font-size: 9px !important;
+  line-height: 1.2 !important;
+  text-align: right !important;
+}
+
+.thermal-invoice .invoice-meta {
+  margin-bottom: 4px !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+}
+
+.thermal-invoice .invoice-meta div {
+  font-size: 13px !important;
+  margin-bottom: 1px !important;
+}
+
+.thermal-invoice table th,
+.thermal-invoice table td {
+  font-size: 16px !important;
+  font-weight: 400 !important;
+}
+
+.thermal-invoice .totals {
+  font-size: 11px !important;
+}
+
+.thermal-invoice .invoice-summary {
+  font-size: 9px !important;
+  padding: 2px !important;
+  margin-top: 2px !important;
+}
+
+.invoice-payment-details {
+  display: none !important;
+}
+
+#itemsTable {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+  margin-bottom: 1rem;
+}
+
+#itemsTable th, #itemsTable td {
+  padding: 10px 8px;
+  vertical-align: middle;
+  text-align: left;
+}
+
+#itemsTable th:nth-child(1),
+#itemsTable td:nth-child(1) {
+  width: 40% !important;
+  min-width: 250px;
+}
+
+#itemsTable th:nth-child(2),
+#itemsTable td:nth-child(2) {
+  width: 10% !important;
+  min-width: 80px;
+}
+
+#itemsTable th:nth-child(3),
+#itemsTable td:nth-child(3) {
+  width: 15% !important;
+  min-width: 100px;
+}
+
+#itemsTable th:nth-child(4),
+#itemsTable td:nth-child(4) {
+  width: 10% !important;
+  min-width: 80px;
+}
+
+#itemsTable th:nth-child(5),
+#itemsTable td:nth-child(5) {
+  width: 15% !important;
+  min-width: 100px;
+}
+
+#itemsTable th:nth-child(6),
+#itemsTable td:nth-child(6) {
+  width: 10% !important;
+  min-width: 80px;
+}
+
+#itemsTable th:nth-child(7),
+#itemsTable td:nth-child(7) {
+  width: 5% !important;
+  min-width: 50px;
+}
+
+@media (max-width: 1200px) {
+  #itemsTable th:nth-child(1),
+  #itemsTable td:nth-child(1) {
+    width: 35% !important;
+    min-width: 200px;
+  }
+  
+  #itemsTable th:nth-child(3),
+  #itemsTable td:nth-child(3) {
+    width: 15% !important;
+    min-width: 90px;
+  }
+  
+  #itemsTable th:nth-child(5),
+  #itemsTable td:nth-child(5) {
+    width: 14% !important;
+    min-width: 90px;
+  }
+}
+
+@media (max-width: 992px) {
+  #salesOrderSection form > div:first-of-type {
+    overflow-x: auto;
+    padding-bottom: 10px;
+  }
+  
+  #itemsTable {
+    min-width: 900px;
+  }
+  
+  #itemsTable th:nth-child(1),
+  #itemsTable td:nth-child(1) {
+    min-width: 200px !important;
+  }
+  
+  #itemsTable th:nth-child(3),
+  #itemsTable td:nth-child(3) {
+    min-width: 120px !important;
+  }
+}
+
+#itemsTable .form-control,
+#itemsTable .form-select {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+#itemsTable .productName {
+  width: 100% !important;
+}
+
+#itemsTable .total {
+  font-weight: 600;
+  color: #0d3a66;
+  padding: 10px 8px !important;
+}
+
+#itemsTable .removeItem {
+  padding: 4px 8px;
+  width: 100% !important;
+}
+
+.invoice-box .table-responsive {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.invoice-box table {
+  width: 100%;
+}
+
+.invoice-totals-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-top: 12px !important;
+  gap: 15px !important;
+}
+
+.invoice-totals-left {
+  flex: 1;
+}
+
+.invoice-totals-right {
+  width: 360px;
+}
+
+.totals-right-aligned {
+  text-align: right;
+  font-size: 14px;
+}
+
+.totals-right-aligned div {
+  margin-bottom: 3px;
+}
+
+.totals-right-aligned hr {
+  margin: 4px 0;
+  border-top: 1px dashed #e5e7eb;
+}
+
+.totals-right-aligned .grand-total {
+  font-size: 16px;
+  font-weight: 600;
+  color: #0d3a66;
+}
+
+.invoice-payment-details {
+  margin-top: 10px !important;
+  padding-top: 6px !important;
+  border-top: 1px solid #e5e7eb;
+  font-size: 13px;
+}
+
+.invoice-payment-details div {
+  margin-bottom: 4px;
+}
+
+.form-fields-compact {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 12px !important;
+  align-items: end;
+}
+
+.form-fields-compact .form-group {
+  margin-bottom: 0;
+}
+
+.form-fields-compact .form-label {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 3px;
+  color: #0d3a66;
+}
+
+.form-fields-compact .form-control,
+.form-fields-compact .product-search {
+  width: 100%;
+}
+
+@media (max-width: 1200px) {
+  .form-fields-compact {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media (max-width: 992px) {
+  .form-fields-compact {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .form-fields-compact {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 576px) {
+  .form-fields-compact {
+    grid-template-columns: 1fr;
+  }
+}
+
+.compact-suggestion {
+  padding: 8px 10px !important;
+  font-size: 12px !important;
+}
+
+.compact-suggestion .user-name {
+  font-weight: 600;
+  color: #212529;
+}
+
+.compact-suggestion .user-email {
+  color: #6c757d;
+  font-size: 11px;
+}
+
+.last-price-loader {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #f3f3f3;
+  border-top: 2px solid #3498db;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+
+.last-price-button.loading {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.last-price-button.applied {
+  background: #28a745;
+  border-color: #28a745;
+}
+
+.last-price-button.original {
+  background: #6c757d;
+  border-color: #6c757d;
+}
+
+.debug-info {
+  display: none !important;
+}
+
+.last-price-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #e9ecef;
+}
+
+.last-price-status.active {
+  background: #d4edda;
+  color: #155724;
+}
+
+.last-price-status.inactive {
+  background: #f8d7da;
+  color: #721c24;
+}
+
+.price-validation-error {
+  color: #dc3545;
+  font-size: 12px;
+  font-weight: 500;
+  margin-top: 4px;
+  display: none;
+}
+
+.f2-helper {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: #0d6efd;
+  color: white;
+  padding: 8px 15px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  z-index: 1000;
+  display: none;
+}
+
+.f3-helper {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: #198754;
+  color: white;
+  padding: 8px 15px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  z-index: 1000;
+  display: none;
+}
+
+.f5-helper {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: #198754;
+  color: white;
+  padding: 8px 15px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  z-index: 1000;
+  display: none;
+}
+
+.customer-info-display {
+  font-size: 12px;
+  color: #6c757d;
+  margin-top: 4px;
+  padding: 4px 8px;
+  background: #f8f9fa;
+  border-radius: 4px;
+  border: 1px solid #e5e7eb;
+  display: none;
+}
+
+.customer-info-display .customer-address {
+  line-height: 1.3;
+}
+
+.customer-info-display .customer-phone {
+  color: #198754;
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+.invoice-customer-address {
+  margin-top: 6px !important;
+  padding: 6px !important;
+  background: #f8f9fa;
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+  font-size: 12px;
+}
+
+.invoice-customer-address strong {
+  color: #0d3a66;
+}
+
+.invoice-customer-address .address-line {
+  line-height: 1.3;
+  margin-top: 2px;
+}
+
+.invoice-customer-address .phone-line {
+  color: #198754;
+  font-weight: 500;
+  margin-top: 3px;
+}
+
+.customer-balance-display {
+  margin-top: 4px;
+  padding: 4px 8px;
+  background: #f8f9fa;
+  border-radius: 4px;
+  border: 1px solid #e5e7eb;
+  font-size: 12px;
+  display: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.balance-positive {
+  color: #dc3545;
+  font-weight: 600;
+}
+
+.balance-negative {
+  color: #198754;
+  font-weight: 600;
+}
+
+.balance-zero {
+  color: #6c757d;
+}
+
+.balance-label {
+  font-weight: 500;
+  color: #0d3a66;
+}
+
+.previous-balance-section {
+  margin-top: 8px;
+  padding: 6px;
+  background: #f8f9fa;
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+}
+
+.invoice-totals-section {
+  border-top: 2px solid #e5e7eb;
+  padding-top: 10px;
+  margin-top: 15px;
+}
+
+.invoice-total-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.invoice-total-row.grand-total {
+  font-weight: 600;
+  font-size: 15px;
+  color: #0d3a66;
+  border-top: 1px dashed #e5e7eb;
+  padding-top: 6px;
+  margin-top: 6px;
+}
+
+.invoice-total-row.balance-row {
+  background: #f8f9fa;
+  padding: 4px 8px;
+  border-radius: 4px;
+  margin-top: 8px;
+}
+
+.calculation-summary {
+  background: #f8f9fa;
+  padding: 8px;
+  border-radius: 6px;
+  margin-top: 10px;
+  font-size: 12px;
+  border: 1px solid #e5e7eb;
+}
+
+.calculation-item {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 2px;
+  padding: 2px 0;
+}
+
+.calculation-item.highlight {
+  font-weight: 600;
+  color: #0d3a66;
+  border-top: 1px dashed #dee2e6;
+  padding-top: 4px;
+  margin-top: 4px;
+}
+
+.invoice-clean-layout {
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+.invoice-clean-layout .invoice-meta {
+  margin-bottom: 5px !important;
+  padding-bottom: 5px !important;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.invoice-clean-layout .invoice-totals-container {
+  margin-top: 8px !important;
+}
+
+.zero-value-fix {
+  text-align: right;
+  padding-right: 5px !important;
+}
+
+.zero-value-fix span {
+  display: inline-block;
+  min-width: 60px;
+  text-align: right;
+}
+
+.product-removed {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.price-comparison-details {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 5px;
+  font-size: 11px;
+}
+
+.price-comparison-details .price-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.price-comparison-details .price-label {
+  color: #6c757d;
+}
+
+.price-comparison-details .price-value {
+  font-weight: 500;
+}
+
+.price-comparison-details .difference {
+  color: #dc3545;
+  font-weight: 600;
+}
+
+.price-warning-modal .modal-body {
+  padding: 20px;
+}
+
+.price-warning-modal .price-details-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 15px;
+  margin-bottom: 15px;
+}
+
+.price-warning-modal .price-details-table th,
+.price-warning-modal .price-details-table td {
+  padding: 8px 10px;
+  border: 1px solid #dee2e6;
+  text-align: left;
+}
+
+.price-warning-modal .price-details-table th {
+  background-color: #f8f9fa;
+  font-weight: 600;
+}
+
+.price-warning-modal .price-details-table .loss-row {
+  background-color: #fff5f5;
+  color: #dc3545;
+  font-weight: 600;
+}
+
+.price-warning-form {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.price-warning-form .warning-icon {
+  color: #dc3545;
+  font-size: 16px;
+  margin-right: 5px;
+}
+
+.price-warning-form .price-details {
+  background: #fff5f5;
+  padding: 8px;
+  border-radius: 4px;
+  border: 1px solid #f5c6cb;
+}
+
+.price-warning-form .price-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 3px;
+  font-size: 12px;
+}
+
+.price-warning-form .price-row:last-child {
+  margin-bottom: 0;
+}
+
+.invoice-meta .previous-balance-section {
+  display: none !important;
+}
+
+@media print {
+  .invoice-meta .previous-balance-section {
+    display: none !important;
+  }
+}
+
+.form-control:focus, .form-select:focus, .btn:focus {
+  box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.5) !important;
+  outline: 2px solid #0d6efd !important;
+  outline-offset: 2px !important;
+}
+
+tr:focus-within {
+  background-color: #f0f7ff !important;
+}
+
+.search-suggestions:focus {
+  outline: none;
+}
+
+.search-suggestions div.focused {
+  background: #0055ff !important;
+  color: white !important;
+}
+
+/* Walk-in Customer Badge Style */
+.walkin-badge {
+  display: inline-block;
+  background: #ffc107;
+  color: #000;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.walkin-indicator {
+  color: #ffc107;
+  font-size: 11px;
+  font-weight: 600;
+  margin-left: 5px;
+  background: #fff3cd;
+  padding: 2px 6px;
+  border-radius: 4px;
+  display: inline-block;
+}
+
+.customer-suggestion .customer-badge {
+  display: inline-block;
+  background: #ffc107;
+  color: #000;
+  font-size: 9px;
+  padding: 2px 5px;
+  border-radius: 3px;
+  margin-left: 5px;
+}
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div id="sidebar"></div>
+<div id="sidebar-overlay"></div>
+
+<!-- Main Content -->
+<div id="main-content">
+<nav class="navbar px-3 d-flex justify-content-between align-items-center">
+  <span class="navbar-brand fw-bold">Sales Orders</span>
+  <div id="top-actions">
+    <button class="btn btn-outline-primary" id="btn-refresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+    <button class="btn btn-outline-primary" id="sidebarToggle"><i class="bi bi-list"></i></button>
+  </div>
+</nav>
+
+<main class="container py-4">
+  <div id="alertContainer" aria-live="polite"></div>
+
+  <!-- Sales Order form -->
+  <div class="card p-4 mb-4" id="salesOrderSection" role="region" aria-label="Create sales order">
+    <h4 class="fw-bold">Create Sales Order</h4>
+    
+    <form id="salesOrderForm" novalidate>
+      <!-- ALL FIELDS IN ONE ROW - COMPACT LAYOUT -->
+      <div class="form-fields-compact">
+        <div class="form-group">
+          <label for="orderDate" class="form-label">Date *</label>
+          <input id="orderDate" type="text" class="form-control" placeholder="DD-MM-YYYY" required />
+        </div>
+        
+        <div class="form-group product-search">
+          <label for="customerSearch" class="form-label">Customer *</label>
+          <input id="customerSearch" type="text" class="form-control" placeholder="Search customer" autocomplete="off" aria-autocomplete="list" aria-controls="customerSuggestions" required />
+          <input id="customerIdHidden" type="hidden" />
+          <!-- Customer info display with walk-in indicator -->
+          <div class="customer-info-display" id="customerInfoDisplay">
+            <div class="customer-address" id="customerAddressDisplay"></div>
+            <div class="customer-phone" id="customerPhoneDisplay"></div>
+            <div class="walkin-indicator" id="walkinIndicator" style="display:none;">Walk-in Customer</div>
+          </div>
+          <!-- Customer balance display - IN ONE LINE -->
+          <div class="customer-balance-display" id="customerBalanceDisplay">
+            <span class="balance-label">Pre Bal:</span>
+            <span class="balance-amount" id="customerBalanceAmount">0.00</span>
+          </div>
+          <div id="customerSuggestions" class="search-suggestions" role="listbox" aria-label="Customer suggestions" style="display:none"></div>
+        </div>
+        
+        <div class="form-group product-search">
+          <label for="userSearch" class="form-label">Sales Person *</label>
+          <input id="userSearch" type="text" class="form-control" placeholder="Search user" autocomplete="off" aria-autocomplete="list" aria-controls="userSuggestions" required />
+          <input id="userIdHidden" type="hidden" />
+          <div id="userSuggestions" class="search-suggestions" role="listbox" aria-label="User suggestions" style="display:none"></div>
+        </div>
+        
+        <!-- Last Price Button -->
+        <div class="form-group">
+          <label class="form-label" style="visibility: hidden;">Last Price</label>
+          <button type="button" id="lastPriceToggleBtn" class="btn btn-success">
+            <i class="bi bi-toggle-off"></i>
+            <span class="toggle-text">Last Price: OFF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Table container -->
+      <div style="width:100%;">
+        <table class="table table-bordered" id="itemsTable" aria-label="Order items">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Unit</th>
+              <th>DES</th>
+              <th>Qty</th>
+              <th>Selling Price</th>
+              <th>Total</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <!-- Display showing new calculation formula -->
+      <div class="text-end fw-bold me-3 mb-3">
+        <div>Subtotal: <span id="subtotalDisplay">0.00</span></div>
+        <div>Discount: <span id="discountDisplay">0.00</span></div>
+        <div>Total: <span id="orderTotal">0.00</span></div>
+        <div>Pre Bal: <span id="previousBalanceDisplay">0.00</span></div>
+        <div>G.Total: <span id="grandTotalDisplay">0.00</span></div>
+        <div>Paid: <span id="paidDisplay">0.00</span></div>
+        <div class="text-primary">Due Amount: <span id="dueDisplay">0.00</span></div>
+      </div>
+
+      <div class="card p-3 mb-3">
+        <h6 class="fw-bold">Payment Info</h6>
+        <div class="row">
+          <div class="col-md-3">
+            <label for="paymentMethod" class="form-label">Payment Method</label>
+            <select id="paymentMethod" class="form-control">
+              <option value="cash">Cash</option>
+              <option value="credit_card">Credit Card</option>
+              <option value="debit_card">Debit Card</option>
+              <option value="bank_transfer">Bank Transfer</option>
+              <option value="mobile_wallet">Mobile Wallet</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label for="paidAmount" class="form-label">Paid</label>
+            <input id="paidAmount" type="number" class="form-control" value="0" step="0.01" min="0" />
+          </div>
+          <div class="col-md-3">
+            <label for="remaining" class="form-label">Remaining (Due Amount)</label>
+            <input id="remaining" type="number" class="form-control" value="0" readonly />
+          </div>
+          <div class="col-md-3">
+            <label for="status" class="form-label">Status</label>
+            <input id="status" type="text" class="form-control" value="pending" readonly />
+          </div>
+        </div>
+        
+        <!-- DISCOUNT FIELD -->
+        <div class="row mt-3">
+          <div class="col-md-3">
+            <label for="discount" class="form-label">Discount</label>
+            <input id="discount" type="number" class="form-control" value="0" step="0.01" min="0" />
+          </div>
+        </div>
+        
+        <!-- Calculation Summary -->
+        <div class="calculation-summary" id="calculationSummary" style="display:none">
+          <div class="calculation-item">
+            <span>Subtotal:</span>
+            <span id="summarySubtotal">0.00</span>
+          </div>
+          <div class="calculation-item">
+            <span>Discount:</span>
+            <span id="summaryDiscount">0.00</span>
+          </div>
+          <div class="calculation-item highlight">
+            <span>Total:</span>
+            <span id="summaryOrderTotal">0.00</span>
+          </div>
+          <div class="calculation-item">
+            <span>Pre Bal:</span>
+            <span id="summaryPreviousBalance">0.00</span>
+          </div>
+          <div class="calculation-item highlight">
+            <span>G.Total:</span>
+            <span id="summaryGrandTotal">0.00</span>
+          </div>
+          <div class="calculation-item">
+            <span>Paid Amount:</span>
+            <span id="summaryPaidAmount">0.00</span>
+          </div>
+          <div class="calculation-item highlight">
+            <span>Due Amount :</span>
+            <span id="summaryRemaining">0.00</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- BUTTONS IN ONE LINE -->
+      <div class="action-buttons no-print">
+        <button type="button" id="addItemBtn" class="btn btn-success"><i class="bi bi-plus"></i> Add Item</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Save Order</button>
+        <button type="button" id="generateInvoice" class="btn btn-info"><i class="bi bi-printer"></i> Generate Invoice</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Invoice (hidden until generated) -->
+  <div class="invoice-box invoice-clean-layout" id="invoiceSection" role="region" aria-label="Invoice">
+    <!-- Company header -->
+    <div class="company-header-new" role="group" aria-label="Company header">
+      <div class="company-logo-left" id="companyLogoWrap" aria-hidden="false">
+        <img id="companyLogo" src="" alt="Company Logo" onerror="this.style.display='none';" />
+      </div>
+      
+      <div class="company-details-right">
+        <h4 id="companyName" aria-live="polite"></h4>
+        <div class="company-contact-info" id="companyContactInfo">
+          <!-- Address will be populated -->
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div class="d-flex gap-2">
+        <button id="printBtn" class="btn btn-primary no-print"><i class="bi bi-printer me-1"></i> Print</button>
+        <button id="cancelInvoiceBtn" class="btn btn-secondary no-print"><i class="bi bi-x me-1"></i> Cancel</button>
+      </div>
+      <!-- Thank you message editor (only in non-print view) -->
+      <div class="thank-you-editor no-print">
+        <textarea id="thankYouMessageEditor" placeholder="Edit thank you message...">آپ کا اعتماد ہماری پہچان ہے</textarea>
+        <div class="thank-you-editor-buttons">
+          <button id="saveThankYouBtn" class="btn btn-sm btn-success">Save</button>
+          <button id="cancelThankYouBtn" class="btn btn-sm btn-secondary">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="mb-2 invoice-meta">
+      <div class="left">
+        <div><strong>Invoice Number:</strong> <span id="invoiceNumber"></span></div>
+        <div><strong>Date:</strong> <span id="invoiceDate"></span></div>
+        <div><strong>Customer:</strong> <span id="customerName"></span> <span id="invoiceWalkinBadge" class="walkin-badge" style="display:none;">Walk-in</span></div>
+        <!-- Customer address section in invoice -->
+        <div class="invoice-customer-address" id="invoiceCustomerAddressSection" style="display:none">
+          <div class="address-line"><strong>Address:</strong> <span id="invoiceCustomerAddress"></span></div>
+          <div class="phone-line"><strong>Phone:</strong> <span id="invoiceCustomerPhone"></span></div>
+        </div>
+        <div><strong>Sales Person:</strong> <span id="salesPersonName"></span></div>
+        <!-- Previous Balance Display - In one line -->
+        <div><strong>Pre Bal:</strong> <span id="customerPreviousBalance">0.00</span></div>
+      </div>
+      <div class="right text-end sr-only"></div>
+    </div>
+
+    <div class="table-responsive print-header-fix">
+      <table class="table table-bordered print-table" role="table" aria-label="Invoice items">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Product</th>
+            <th>DES</th>
+            <th>Qty</th>
+            <th>Unit Price</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody id="invoiceItems"></tbody>
+      </table>
+    </div>
+
+    <!-- Invoice Summary Section -->
+    <div class="invoice-summary" style="margin-top: 2px !important; padding: 2px !important;">
+      <div class="summary-item">
+        <strong>Total Products:</strong> <span id="totalProductCount">0</span>
+      </div>
+      <div class="summary-item">
+        <strong>Total Quantity:</strong> <span id="totalQuantity">0</span>
+      </div>
+    </div>
+
+    <!-- Invoice totals layout -->
+    <div class="invoice-totals-container" style="margin-top: 3px !important; gap: 5px !important;">
+      <div class="invoice-totals-left">
+        <!-- Payment details -->
+        <div class="invoice-payment-details" id="paidRemainingStatusBlock" aria-live="polite">
+          <div><strong>Paid:</strong> <span id="invoicePaid">0.00</span></div>
+          <div><strong>Due Amount:</strong> <span id="invoiceRemaining">0.00</span></div>
+          <div><strong>Status:</strong> <span id="invoiceStatus">pending</span></div>
+          <div><strong>Payment Method:</strong> <span id="invoicePaymentMethod">-</span></div>
+        </div>
+      </div>
+      
+      <div class="invoice-totals-right">
+        <div class="invoice-totals-section" style="padding-top: 3px !important;">
+          <div class="invoice-total-row">
+            <span>Subtotal:</span>
+            <span id="subtotalAmount" class="zero-value-fix"></span>
+          </div>
+          <div class="invoice-total-row">
+            <span>Discount:</span>
+            <span id="discountAmount" class="zero-value-fix"></span>
+          </div>
+          <div class="invoice-total-row highlight">
+            <span>Total</span>
+            <span id="totalAmount" class="zero-value-fix"></span>
+          </div>
+          <div class="invoice-total-row balance-row" style="padding: 2px 4px !important;">
+            <span>Pre Bal:</span>
+            <span id="previousBalanceInline" class="zero-value-fix"></span>
+          </div>
+          <div class="invoice-total-row grand-total" style="padding-top: 2px !important;">
+            <span>G.Total:</span>
+            <span id="grandTotalAmount" class="zero-value-fix"></span>
+          </div>
+          <div class="invoice-total-row">
+            <span><strong>Paid:</strong></span>
+            <span id="invoicePaidInline" class="zero-value-fix"></span>
+          </div>
+          <div class="invoice-total-row highlight">
+            <span><strong>Due Amount:</strong></span>
+            <span id="invoiceRemainingInline" class="zero-value-fix"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Thank You Message - URDU TEXT -->
+    <div class="thank-you-message" id="thankYouMessageContainer">
+      <span id="thankYouMessageText">آپ کا اعتماد ہماری پہچان ہے</span>
+      <i class="bi bi-pencil thank-you-edit-icon" id="editThankYouBtn"></i>
+    </div>
+  </div>
+</main>
+</div>
+
+<!-- Helper Messages -->
+<div class="f2-helper" id="f2Helper">
+  Press <strong>F2</strong> to start new invoice
+</div>
+<div class="f3-helper" id="f3Helper">
+  Press <strong>F3</strong> to generate invoice
+</div>
+<div class="f5-helper" id="f5Helper">
+  Press <strong>F5</strong> to directly generate invoice
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="assests/config.js"></script>
+<script>
+const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+if (!permissions.includes("sale_view")) {
+    window.location.href = "unauthorized.html";
+}
+
+fetch('sidebar.html')
+    .then(response => response.text())
+    .then(data => {
+        document.getElementById('sidebar').innerHTML = data;
+
+        const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+        document.querySelectorAll("#sidebar [data-permission]").forEach(item => {
+            const requiredPermission = item.getAttribute("data-permission");
+
+            if (!permissions.includes(requiredPermission)) {
+                item.style.display = "none";
+            }
+        });
+    })
+    .catch(error => console.error('Sidebar load error:', error));
+
+// --- Sidebar toggle ---
+const sidebarToggle = document.getElementById("sidebarToggle");
+const sidebarOverlay = document.getElementById("sidebar-overlay");
+const sidebar = document.getElementById("sidebar");
+sidebarToggle.onclick = () => sidebar.classList.toggle("show");
+sidebarOverlay.onclick = () => sidebar.classList.remove("show");
+
+// Function to set active link based on current page
+function setActiveSidebarLink() {
+  const currentPage = window.location.pathname.split('/').pop();
+  const navLinks = document.querySelectorAll('#sidebar .nav-link');
+  
+  navLinks.forEach(link => {
+    const linkHref = link.getAttribute('href');
+    if (linkHref === currentPage) {
+      link.classList.add('active');
+    } else {
+      link.classList.remove('active');
+    }
+  });
+}
+
+// Use this code after sidebar is loaded
+fetch('sidebar.html')
+  .then(response => response.text())
+  .then(data => {
+    document.getElementById('sidebar').innerHTML = data;
+    setTimeout(setActiveSidebarLink, 100);
+  })
+  .catch(error => {
+    console.error('Sidebar load error:', error);
+  });
+
+// --- Sales JS ---
+const apiBase = "http://127.0.0.1:8000";
+
+// Format number without .00 if it's a whole number
+function fmtNoDecimal(n) {
+  const num = Number(n || 0);
+  if (Number.isInteger(num)) {
+    return num.toString();
+  }
+  return num.toFixed(2);
+}
+
+// Original fmt function (kept for backward compatibility)
+function fmt(n){ return Number(n||0).toFixed(2); }
+
+function showAlert(msg, type = 'success', timeout = 3000){
+  const container = document.getElementById('alertContainer');
+  const id = 'a' + Date.now();
+  const el = document.createElement('div');
+  el.id = id;
+  el.className = `alert alert-${type} alert-dismissible fade show`;
+  el.innerHTML = `${msg}<button class="btn-close" data-bs-dismiss="alert"></button>`;
+  container.appendChild(el);
+  setTimeout(() => { const e = document.getElementById(id); if(e) e.remove(); }, timeout);
+}
+window._cache = { products: null, units: null, customers: null, users: null, company: null };
+async function cachedFetchJSON(url, cacheKey = null){
+  if(cacheKey && window._cache[cacheKey]) return window._cache[cacheKey];
+  const res = await fetch(url);
+  if(!res.ok) throw new Error(`${url} => ${res.status} ${res.statusText}`);
+  const data = await res.json();
+  if(cacheKey) window._cache[cacheKey] = data;
+  return data;
+}
+
+// Track selected products to prevent duplicates
+let selectedProductIds = new Set();
+
+// Track last price toggle state
+let lastPriceEnabled = false;
+let originalPrices = new Map();
+
+// Store thank you message - UPDATED TO URDU
+let thankYouMessage = "آپ کا اعتماد ہماری پہچان ہے";
+
+// Store customer due balance
+let customerDueBalance = 0;
+
+// --- Customer search ---
+let customerDebounceTimer = null;
+const customerSearchInput = document.getElementById('customerSearch');
+const customerInfoDisplay = document.getElementById('customerInfoDisplay');
+const customerAddressDisplay = document.getElementById('customerAddressDisplay');
+const customerPhoneDisplay = document.getElementById('customerPhoneDisplay');
+const customerBalanceDisplay = document.getElementById('customerBalanceDisplay');
+const customerBalanceAmount = document.getElementById('customerBalanceAmount');
+const customerSuggestions = document.getElementById('customerSuggestions');
+const customerIdHidden = document.getElementById('customerIdHidden');
+const walkinIndicator = document.getElementById('walkinIndicator');
+
+// Store selected customer data globally
+let selectedCustomerData = null;
+
+// --- User search ---
+let userDebounceTimer = null;
+const userSearchInput = document.getElementById('userSearch');
+const userSuggestions = document.getElementById('userSuggestions');
+const userIdHidden = document.getElementById('userIdHidden');
+
+// --- Thank you message elements ---
+const thankYouMessageText = document.getElementById('thankYouMessageText');
+const thankYouMessageEditor = document.getElementById('thankYouMessageEditor');
+const thankYouEditorContainer = document.querySelector('.thank-you-editor');
+const editThankYouBtn = document.getElementById('editThankYouBtn');
+const saveThankYouBtn = document.getElementById('saveThankYouBtn');
+const cancelThankYouBtn = document.getElementById('cancelThankYouBtn');
+
+// --- Calculation summary elements ---
+const calculationSummary = document.getElementById('calculationSummary');
+const summarySubtotal = document.getElementById('summarySubtotal');
+const summaryDiscount = document.getElementById('summaryDiscount');
+const summaryOrderTotal = document.getElementById('summaryOrderTotal');
+const summaryPreviousBalance = document.getElementById('summaryPreviousBalance');
+const summaryGrandTotal = document.getElementById('summaryGrandTotal');
+const summaryPaidAmount = document.getElementById('summaryPaidAmount');
+const summaryRemaining = document.getElementById('summaryRemaining');
+
+// --- Display elements ---
+const subtotalDisplay = document.getElementById('subtotalDisplay');
+const discountDisplay = document.getElementById('discountDisplay');
+const previousBalanceDisplay = document.getElementById('previousBalanceDisplay');
+const grandTotalDisplay = document.getElementById('grandTotalDisplay');
+const paidDisplay = document.getElementById('paidDisplay');
+const dueDisplay = document.getElementById('dueDisplay');
+
+// Initialize thank you message - URDU
+thankYouMessageText.textContent = thankYouMessage;
+thankYouMessageEditor.value = thankYouMessage;
+thankYouEditorContainer.style.display = 'none';
+
+// Thank you message editor functionality
+editThankYouBtn.addEventListener('click', function() {
+  thankYouMessageEditor.value = thankYouMessageText.textContent;
+  thankYouEditorContainer.style.display = 'flex';
+});
+
+saveThankYouBtn.addEventListener('click', function() {
+  thankYouMessage = thankYouMessageEditor.value.trim();
+  if (thankYouMessage === '') {
+    thankYouMessage = 'آپ کا اعتماد ہماری پہچان ہے';
+  }
+  thankYouMessageText.textContent = thankYouMessage;
+  thankYouEditorContainer.style.display = 'none';
+});
+
+cancelThankYouBtn.addEventListener('click', function() {
+  thankYouEditorContainer.style.display = 'none';
+  thankYouMessageEditor.value = thankYouMessage;
+});
+
+async function loadCustomersCache(){
+  try{ 
+    window._cache.customers = await cachedFetchJSON(`${API_BASE}customers/`, 'customers'); 
+    console.log('Customers loaded:', window._cache.customers);
+  }
+  catch(e){ 
+    console.warn('customers fetch failed', e); 
+    window._cache.customers = []; 
+  }
+}
+
+async function loadUsersCache(){
+  try{ 
+    try {
+      window._cache.users = await cachedFetchJSON(`${API_BASE}users/active/users`, 'users');
+      console.log('Loaded users from /active/users endpoint:', window._cache.users);
+    } catch (e1) {
+      console.log('Trying fallback to /users endpoint...');
+      const allUsers = await cachedFetchJSON(`${API_BASE}users/`, 'users');
+      window._cache.users = allUsers.filter(user => user.is_active === true);
+      console.log('Loaded users from /users endpoint (filtered active):', window._cache.users);
+    }
+  }
+  catch(e){ 
+    console.warn('users fetch failed', e); 
+    window._cache.users = [];
+  }
+}
+
+// CUSTOMER SEARCH
+customerSearchInput.addEventListener('input', async (e) => {
+  clearTimeout(customerDebounceTimer);
+  customerDebounceTimer = setTimeout(async () => {
+    const q = customerSearchInput.value.trim().toLowerCase();
+    customerSuggestions.innerHTML = '';
+    if(!q){ 
+      customerSuggestions.style.display = 'none'; 
+      if (q === '') {
+        customerInfoDisplay.style.display = 'none';
+        customerBalanceDisplay.style.display = 'none';
+        calculationSummary.style.display = 'none';
+        selectedCustomerData = null;
+        customerDueBalance = 0;
+        updateTotals();
+      }
+      return; 
+    }
+    if(!window._cache.customers) await loadCustomersCache();
+    
+    let matches = (window._cache.customers || []).filter(c => 
+      (c.name||'').toLowerCase().includes(q) ||
+      (c.phone||'').includes(q) ||
+      (c.address||'').toLowerCase().includes(q)
+    );
+    
+    // ENHANCED RELEVANCE SORTING
+    matches.sort((a, b) => {
+      const aName = (a.name||'').toLowerCase();
+      const bName = (b.name||'').toLowerCase();
+      
+      // Exact match (highest priority)
+      if (aName === q && bName !== q) return -1;
+      if (bName === q && aName !== q) return 1;
+      
+      // Starts with (second priority)
+      if (aName.startsWith(q) && !bName.startsWith(q)) return -1;
+      if (bName.startsWith(q) && !aName.startsWith(q)) return 1;
+      
+      // Word starts with (e.g., "ali" in "Muhammad Ali")
+      const aWords = aName.split(' ');
+      const bWords = bName.split(' ');
+      const aWordMatch = aWords.some(word => word.startsWith(q));
+      const bWordMatch = bWords.some(word => word.startsWith(q));
+      
+      if (aWordMatch && !bWordMatch) return -1;
+      if (bWordMatch && !aWordMatch) return 1;
+      
+      // Contains (lowest priority)
+      if (aName.includes(q) && !bName.includes(q)) return -1;
+      if (bName.includes(q) && !aName.includes(q)) return 1;
+      
+      return 0;
+    });
+    
+    matches = matches.slice(0, 30);
+    
+    if(matches.length === 0){
+      const d = document.createElement('div'); 
+      d.className = 'customer-suggestion';
+      d.textContent = 'No customer found'; 
+      d.setAttribute('role','option'); 
+      customerSuggestions.appendChild(d);
+    } else {
+      matches.forEach(c => {
+        const d = document.createElement('div'); 
+        d.className = 'customer-suggestion';
+        d.tabIndex = 0; 
+        d.setAttribute('role','option');
+        d.dataset.id = c.id;
+        d.dataset.name = c.name;
+        d.dataset.address = c.address || '';
+        d.dataset.phone = c.phone || '';
+        d.dataset.iswalkin = c.is_walkin || false;
+        
+        // Add walk-in badge in suggestion
+        let displayText = `${c.name}`;
+        if (c.address) displayText += ` - ${c.address}`;
+        if (c.phone) displayText += ` - ${c.phone}`;
+        
+        d.innerHTML = displayText + (c.is_walkin ? ' <span class="walkin-badge">Walk-in</span>' : '');
+        
+        d.addEventListener('click', () => selectCustomer(c.id, c.name, c.address, c.phone, c.is_walkin));
+        d.addEventListener('keypress', (ev) => { if(ev.key === 'Enter') selectCustomer(c.id, c.name, c.address, c.phone, c.is_walkin); });
+        customerSuggestions.appendChild(d);
+      });
+    }
+    customerSuggestions.style.display = 'block';
+  }, 180);
+});
+
+async function selectCustomer(id, name, address, phone, isWalkin = false){
+  customerIdHidden.value = id;
+  customerSearchInput.value = name;
+  customerSearchInput.classList.remove('customer-field-warning');
+  customerSuggestions.style.display = 'none';
+  
+  selectedCustomerData = {
+    id: id,
+    name: name,
+    address: address,
+    phone: phone,
+    isWalkin: isWalkin
+  };
+  
+  if (address || phone) {
+    customerAddressDisplay.textContent = address || 'No address';
+    customerPhoneDisplay.textContent = phone ? `Phone: ${phone}` : '';
+    customerInfoDisplay.style.display = 'block';
+  } else {
+    customerInfoDisplay.style.display = 'none';
+  }
+  
+  // Show walk-in indicator if customer is walk-in
+  if (isWalkin) {
+    walkinIndicator.style.display = 'inline-block';
+    console.log('✅ Walk-in customer selected - Auto-payment enabled');
+  } else {
+    walkinIndicator.style.display = 'none';
+  }
+  
+  console.log(`Customer selected: ${name} (ID: ${id}, Walk-in: ${isWalkin})`);
+  
+  await fetchCustomerDueBalance(id);
+  
+  // FIX: WALK-IN CUSTOMER AUTO-PAYMENT - Immediate update (works with any grand total)
+  if (isWalkin) {
+    // Wait a bit for totals to calculate
+    setTimeout(() => {
+      // Get current grand total
+      const grandTotal = parseFloat(grandTotalDisplay.textContent) || 0;
+      console.log('Walk-in customer detected. Grand total:', grandTotal);
+      
+      // Always set paid amount to grand total (even if 0 or negative)
+      document.getElementById('paidAmount').value = grandTotal;
+      updateTotals(); // Update totals immediately
+      
+      if (grandTotal > 0) {
+        showAlert(`Walk-in customer - Payment auto-set to ₹${fmtNoDecimal(grandTotal)}`, 'success');
+      } else if (grandTotal < 0) {
+        showAlert(`Walk-in customer with credit balance - Payment auto-set to ₹${fmtNoDecimal(grandTotal)}`, 'success');
+      }
+    }, 300);
+  }
+  
+  if (lastPriceEnabled) {
+    applyLastPricesToAllRows();
+  }
+  
+  setTimeout(() => {
+    userSearchInput.focus();
+    userSearchInput.select();
+  }, 50);
+}
+
+// Fetch customer due balance
+async function fetchCustomerDueBalance(customerId) {
+  try {
+    console.log(`Fetching balance for customer ID: ${customerId}`);
+    
+    let totalSales = 0;
+    let totalPaid = 0;
+    
+    try {
+      const salesResponse = await fetch(`${API_BASE}sales-orders/`);
+      if (!salesResponse.ok) {
+        throw new Error(`Sales orders fetch failed: ${salesResponse.status}`);
+      }
+      
+      const allSalesOrders = await salesResponse.json();
+      console.log('All sales orders:', allSalesOrders.length);
+      
+      const customerOrders = allSalesOrders.filter(order => order.customer_id == customerId);
+      console.log(`Customer orders found: ${customerOrders.length}`);
+      
+      if (customerOrders.length === 0) {
+        console.log('No orders found for this customer');
+        customerDueBalance = 0;
+        updateBalanceDisplay(0);
+        updateTotals();
+        return 0;
+      }
+      
+      customerOrders.forEach(order => {
+        console.log(`Order ${order.id}: grand_total = ${order.grand_total}`);
+        totalSales += parseFloat(order.grand_total) || 0;
+      });
+      
+      console.log(`Total sales for customer: ${totalSales}`);
+      
+      const paymentsResponse = await fetch(`${API_BASE}sales-payments/`);
+      if (paymentsResponse.ok) {
+        const allPayments = await paymentsResponse.json();
+        console.log('All payments:', allPayments.length);
+        
+        const customerOrderIds = customerOrders.map(order => order.id);
+        console.log('Customer order IDs:', customerOrderIds);
+        
+        const customerPayments = allPayments.filter(payment => 
+          customerOrderIds.includes(payment.sales_order_id)
+        );
+        
+        console.log(`Customer payments found: ${customerPayments.length}`);
+        
+        customerPayments.forEach(payment => {
+          console.log(`Payment for order ${payment.sales_order_id}: amount = ${payment.amount}`);
+          totalPaid += parseFloat(payment.amount) || 0;
+        });
+      } else {
+        console.warn('Payments fetch failed, using only sales data');
+      }
+      
+    } catch (error) {
+      console.error('Error in fetching data:', error);
+      try {
+        const directBalanceResponse = await fetch(`${API_BASE}customers/${customerId}/balance`);
+        if (directBalanceResponse.ok) {
+          const balanceData = await directBalanceResponse.json();
+          customerDueBalance = parseFloat(balanceData.balance) || 0;
+          console.log(`Got balance from direct API: ${customerDueBalance}`);
+        } else {
+          customerDueBalance = 0;
+        }
+      } catch (directError) {
+        console.error('Direct balance API also failed:', directError);
+        customerDueBalance = 0;
+      }
+    }
+    
+    const calculatedBalance = totalSales - totalPaid;
+    console.log(`Calculated balance: ${totalSales} - ${totalPaid} = ${calculatedBalance}`);
+    
+    customerDueBalance = calculatedBalance;
+    
+    updateBalanceDisplay(customerDueBalance);
+    
+    calculationSummary.style.display = 'block';
+    
+    updateTotals();
+    
+    return customerDueBalance;
+    
+  } catch (error) {
+    console.error('Failed to fetch customer due balance:', error);
+    customerDueBalance = 0;
+    updateBalanceDisplay(0);
+    updateTotals();
+    return 0;
+  }
+}
+
+// Function to update balance display
+function updateBalanceDisplay(balance) {
+  const balanceElement = document.getElementById('customerBalanceAmount');
+  const previousBalanceElement = document.getElementById('customerPreviousBalance');
+  const previousBalanceInline = document.getElementById('previousBalanceInline');
+  const summaryPreviousBalanceElement = document.getElementById('summaryPreviousBalance');
+  const previousBalanceDisplayElement = document.getElementById('previousBalanceDisplay');
+  
+  if (balance !== 0) {
+    customerBalanceDisplay.style.display = 'block';
+    
+    balanceElement.textContent = fmtNoDecimal(balance);
+    previousBalanceElement.textContent = fmtNoDecimal(balance);
+    previousBalanceInline.textContent = fmtNoDecimal(balance);
+    summaryPreviousBalanceElement.textContent = fmtNoDecimal(balance);
+    previousBalanceDisplayElement.textContent = fmtNoDecimal(balance);
+    
+    if (balance > 0) {
+      balanceElement.className = 'balance-amount balance-positive';
+      previousBalanceElement.className = 'balance-positive';
+      previousBalanceInline.className = 'balance-positive';
+      previousBalanceDisplayElement.className = 'balance-positive';
+    } else if (balance < 0) {
+      balanceElement.className = 'balance-amount balance-negative';
+      previousBalanceElement.className = 'balance-negative';
+      previousBalanceInline.className = 'balance-negative';
+      previousBalanceDisplayElement.className = 'balance-negative';
+    } else {
+      balanceElement.className = 'balance-amount balance-zero';
+      previousBalanceElement.className = 'balance-zero';
+      previousBalanceInline.className = 'balance-zero';
+      previousBalanceDisplayElement.className = 'balance-zero';
+    }
+  } else {
+    customerBalanceDisplay.style.display = 'none';
+    balanceElement.textContent = '0';
+    previousBalanceElement.textContent = '0';
+    previousBalanceInline.textContent = '0';
+    summaryPreviousBalanceElement.textContent = '0';
+    previousBalanceDisplayElement.textContent = '0';
+  }
+}
+
+// USER SEARCH - ENHANCED with relevance sorting
+userSearchInput.addEventListener('input', async (e) => {
+  clearTimeout(userDebounceTimer);
+  userDebounceTimer = setTimeout(async () => {
+    const q = userSearchInput.value.trim().toLowerCase();
+    userSuggestions.innerHTML = '';
+    if(!q){ userSuggestions.style.display = 'none'; return; }
+    if(!window._cache.users) await loadUsersCache();
+    
+    let matches = (window._cache.users || []).filter(u => 
+      (u.full_name||'').toLowerCase().includes(q) || 
+      (u.email||'').toLowerCase().includes(q)
+    );
+    
+    // ENHANCED RELEVANCE SORTING
+    matches.sort((a, b) => {
+      const aName = (a.full_name||'').toLowerCase();
+      const bName = (b.full_name||'').toLowerCase();
+      
+      // Exact match (highest priority)
+      if (aName === q && bName !== q) return -1;
+      if (bName === q && aName !== q) return 1;
+      
+      // Starts with (second priority)
+      if (aName.startsWith(q) && !bName.startsWith(q)) return -1;
+      if (bName.startsWith(q) && !aName.startsWith(q)) return 1;
+      
+      // Word starts with (e.g., "ali" in "Muhammad Ali")
+      const aWords = aName.split(' ');
+      const bWords = bName.split(' ');
+      const aWordMatch = aWords.some(word => word.startsWith(q));
+      const bWordMatch = bWords.some(word => word.startsWith(q));
+      
+      if (aWordMatch && !bWordMatch) return -1;
+      if (bWordMatch && !aWordMatch) return 1;
+      
+      // Contains (lowest priority)
+      if (aName.includes(q) && !bName.includes(q)) return -1;
+      if (bName.includes(q) && !aName.includes(q)) return 1;
+      
+      return 0;
+    });
+    
+    matches = matches.slice(0, 30);
+    
+    if(matches.length === 0){
+      const d = document.createElement('div'); 
+      d.className = 'compact-suggestion';
+      d.textContent = 'No user found'; 
+      d.setAttribute('role','option'); 
+      userSuggestions.appendChild(d);
+    } else {
+      matches.forEach(u => {
+        const d = document.createElement('div'); 
+        d.className = 'compact-suggestion';
+        d.tabIndex = 0; 
+        d.setAttribute('role','option');
+        d.dataset.id = u.id;
+        d.dataset.name = u.full_name;
+        d.dataset.email = u.email || '';
+        
+        d.textContent = u.full_name;
+        
+        d.addEventListener('click', () => selectUser(u.id, u.full_name));
+        d.addEventListener('keypress', (ev) => { if(ev.key === 'Enter') selectUser(u.id, u.full_name); });
+        userSuggestions.appendChild(d);
+      });
+    }
+    userSuggestions.style.display = 'block';
+  }, 180);
+});
+
+function selectUser(id, name){
+  userIdHidden.value = id;
+  userSearchInput.value = name;
+  userSearchInput.classList.remove('user-field-warning');
+  userSuggestions.style.display = 'none';
+  
+  console.log(`User selected: ${name} (ID: ${id})`);
+  
+  setTimeout(() => {
+    document.getElementById('lastPriceToggleBtn').focus();
+  }, 50);
+}
+
+// Last price button keyboard navigation
+document.getElementById('lastPriceToggleBtn').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    toggleLastPrice();
+    setTimeout(() => {
+      const firstProd = document.querySelector('#itemsTable tbody .productName'); 
+      if(firstProd) {
+        firstProd.focus(); 
+        firstProd.select();
+      } else {
+        addItemRow(true);
+      }
+    }, 100);
+  }
+  
+  if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    setTimeout(() => {
+      const firstProd = document.querySelector('#itemsTable tbody .productName'); 
+      if(firstProd) {
+        firstProd.focus(); 
+        firstProd.select();
+      } else {
+        addItemRow(true);
+      }
+    }, 10);
+  }
+  
+  if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    userSearchInput.focus();
+    userSearchInput.select();
+  }
+  
+  if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    userSearchInput.focus();
+    userSearchInput.select();
+  }
+  
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    setTimeout(() => {
+      const firstProd = document.querySelector('#itemsTable tbody .productName'); 
+      if(firstProd) {
+        firstProd.focus(); 
+        firstProd.select();
+      } else {
+        addItemRow(true);
+      }
+    }, 10);
+  }
+  
+  if (e.key === 'F2') {
+    e.preventDefault();
+    toggleLastPrice();
+  }
+});
+
+// ENHANCED KEYBOARD NAVIGATION - All fields
+// Order Date field
+document.getElementById('orderDate').addEventListener('keydown', (e) => {
+  if(e.key === 'Enter' || e.key === 'ArrowDown'){
+    e.preventDefault();
+    document.getElementById('customerSearch').focus();
+    document.getElementById('customerSearch').select();
+  }
+  else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    document.getElementById('customerSearch').focus();
+    document.getElementById('customerSearch').select();
+  }
+  else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    // Already at top, do nothing
+  }
+  else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    // Already at leftmost, do nothing
+  }
+});
+
+// Customer search navigation
+customerSearchInput.addEventListener('keydown', (e) => {
+  const visible = customerSuggestions.style.display !== 'none';
+  const items = Array.from(customerSuggestions.querySelectorAll('div'));
+  
+  if (items.length > 0 && visible) {
+    let idx = items.findIndex(i => i.classList.contains('focused'));
+    
+    if (e.key === 'ArrowDown') { 
+      e.preventDefault(); 
+      if (idx >= 0) items[idx].classList.remove('focused');
+      idx = Math.min(items.length - 1, idx + 1);
+      if (idx < 0) idx = 0;
+      if (items[idx]) {
+        items[idx].classList.add('focused');
+        items[idx].scrollIntoView({ block: 'nearest' });
+      }
+    } 
+    else if (e.key === 'ArrowUp') { 
+      e.preventDefault(); 
+      if (idx >= 0) items[idx].classList.remove('focused');
+      idx = Math.max(0, idx - 1);
+      if (items[idx]) {
+        items[idx].classList.add('focused');
+        items[idx].scrollIntoView({ block: 'nearest' });
+      }
+    } 
+    else if (e.key === 'Enter') { 
+      e.preventDefault(); 
+      if (idx < 0) idx = 0;
+      const it = items[idx];
+      if (it) {
+        const id = it.dataset.id;
+        const name = it.dataset.name;
+        const address = it.dataset.address;
+        const phone = it.dataset.phone;
+        const isWalkin = it.dataset.iswalkin === 'true';
+        if (id && name) {
+          selectCustomer(id, name, address, phone, isWalkin);
+        }
+      }
+    }
+    else if (e.key === 'Escape') {
+      customerSuggestions.style.display = 'none';
+    }
+  } else {
+    // Normal navigation when suggestions not visible
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      userSearchInput.focus();
+      userSearchInput.select();
+    }
+    else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      document.getElementById('orderDate').focus();
+      document.getElementById('orderDate').select();
+    }
+    else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      userSearchInput.focus();
+      userSearchInput.select();
+    }
+    else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      document.getElementById('orderDate').focus();
+      document.getElementById('orderDate').select();
+    }
+  }
+});
+
+// User search navigation
+userSearchInput.addEventListener('keydown', (e) => {
+  const visible = userSuggestions.style.display !== 'none';
+  const items = Array.from(userSuggestions.querySelectorAll('div'));
+  
+  if (items.length > 0 && visible) {
+    let idx = items.findIndex(i => i.classList.contains('focused'));
+    
+    if (e.key === 'ArrowDown') { 
+      e.preventDefault(); 
+      if (idx >= 0) items[idx].classList.remove('focused');
+      idx = Math.min(items.length - 1, idx + 1);
+      if (idx < 0) idx = 0;
+      if (items[idx]) {
+        items[idx].classList.add('focused');
+        items[idx].scrollIntoView({ block: 'nearest' });
+      }
+    } 
+    else if (e.key === 'ArrowUp') { 
+      e.preventDefault(); 
+      if (idx >= 0) items[idx].classList.remove('focused');
+      idx = Math.max(0, idx - 1);
+      if (items[idx]) {
+        items[idx].classList.add('focused');
+        items[idx].scrollIntoView({ block: 'nearest' });
+      }
+    } 
+    else if (e.key === 'Enter') { 
+      e.preventDefault(); 
+      if (idx < 0) idx = 0;
+      const it = items[idx];
+      if (it) {
+        const id = it.dataset.id;
+        const name = it.dataset.name;
+        if (id && name) {
+          selectUser(id, name);
+        }
+      }
+    }
+    else if (e.key === 'Escape') {
+      userSuggestions.style.display = 'none';
+    }
+  } else {
+    // Normal navigation when suggestions not visible
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      document.getElementById('lastPriceToggleBtn').focus();
+    }
+    else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      customerSearchInput.focus();
+      customerSearchInput.select();
+    }
+    else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      document.getElementById('lastPriceToggleBtn').focus();
+    }
+    else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      customerSearchInput.focus();
+      customerSearchInput.select();
+    }
+  }
+});
+
+// Last price button navigation
+document.getElementById('lastPriceToggleBtn').addEventListener('keydown', (e) => {
+  if(e.key === 'ArrowDown') {
+    e.preventDefault();
+    const firstProd = document.querySelector('#itemsTable tbody .productName'); 
+    if(firstProd) {
+      firstProd.focus(); 
+      firstProd.select();
+    } else {
+      addItemRow(true);
+    }
+  }
+  else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    userSearchInput.focus();
+    userSearchInput.select();
+  }
+  else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    const firstProd = document.querySelector('#itemsTable tbody .productName'); 
+    if(firstProd) {
+      firstProd.focus(); 
+      firstProd.select();
+    } else {
+      addItemRow(true);
+    }
+  }
+  else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    userSearchInput.focus();
+    userSearchInput.select();
+  }
+});
+
+// Discount field navigation
+document.getElementById('discount').addEventListener('keydown', (e) => { 
+  if(e.key === 'Enter'){ 
+    e.preventDefault(); 
+    document.getElementById('generateInvoice').focus();
+  }
+  else if (e.shiftKey && e.key === 'Tab') {
+    e.preventDefault();
+    document.getElementById('status').focus();
+    document.getElementById('status').select();
+  }
+  else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    document.getElementById('status').focus();
+    document.getElementById('status').select();
+  }
+  else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    document.getElementById('generateInvoice').focus();
+  }
+  else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    const firstProd = document.querySelector('#itemsTable tbody .productName');
+    if (firstProd) {
+      firstProd.focus();
+      firstProd.select();
+    }
+  }
+  else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    document.getElementById('generateInvoice').focus();
+  }
+});
+
+// Payment method navigation
+const paymentMethod = document.getElementById('paymentMethod'); 
+paymentMethod.addEventListener('keydown', (e) => { 
+  if(e.key === 'Enter'){ 
+    e.preventDefault(); 
+    document.getElementById('paidAmount').focus(); 
+    document.getElementById('paidAmount').select();
+  }
+  else if (e.shiftKey && e.key === 'Tab') {
+    e.preventDefault();
+    document.getElementById('userSearch').focus();
+    document.getElementById('userSearch').select();
+  }
+  else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    document.getElementById('userSearch').focus();
+    document.getElementById('userSearch').select();
+  }
+  else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    document.getElementById('paidAmount').focus();
+    document.getElementById('paidAmount').select();
+  }
+  else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    const lastRow = document.querySelector('#itemsTable tbody tr:last-child');
+    if (lastRow) {
+      const lastSellingPrice = lastRow.querySelector('.sellingPrice');
+      if (lastSellingPrice) {
+        lastSellingPrice.focus();
+        lastSellingPrice.select();
+      }
+    }
+  }
+  else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    document.getElementById('paidAmount').focus();
+    document.getElementById('paidAmount').select();
+  }
+});
+
+// Paid amount navigation
+const paidInput = document.getElementById('paidAmount'); 
+paidInput.addEventListener('keydown', (e) => { 
+  if(e.key === 'Enter'){ 
+    e.preventDefault(); 
+    document.getElementById('generateInvoice').focus();
+  }
+  else if (e.shiftKey && e.key === 'Tab') {
+    e.preventDefault();
+    document.getElementById('paymentMethod').focus();
+  }
+  else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    document.getElementById('paymentMethod').focus();
+  }
+  else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    document.getElementById('remaining').focus();
+  }
+  else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    document.getElementById('paymentMethod').focus();
+  }
+  else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    document.getElementById('remaining').focus();
+  }
+});
+
+// Remaining field navigation
+document.getElementById('remaining').addEventListener('keydown', (e) => { 
+  if(e.key === 'Enter'){ 
+    e.preventDefault(); 
+    document.getElementById('status').focus(); 
+  }
+  else if (e.shiftKey && e.key === 'Tab') {
+    e.preventDefault();
+    document.getElementById('paidAmount').focus();
+    document.getElementById('paidAmount').select();
+  }
+  else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    document.getElementById('paidAmount').focus();
+    document.getElementById('paidAmount').select();
+  }
+  else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    document.getElementById('status').focus();
+  }
+  else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    document.getElementById('paidAmount').focus();
+    document.getElementById('paidAmount').select();
+  }
+  else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    document.getElementById('status').focus();
+  }
+});
+
+// Status field navigation
+document.getElementById('status').addEventListener('keydown', (e) => { 
+  if(e.key === 'Enter'){ 
+    e.preventDefault(); 
+    document.getElementById('discount').focus(); 
+    document.getElementById('discount').select();
+  }
+  else if (e.shiftKey && e.key === 'Tab') {
+    e.preventDefault();
+    document.getElementById('remaining').focus();
+  }
+  else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    document.getElementById('remaining').focus();
+  }
+  else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    document.getElementById('discount').focus();
+    document.getElementById('discount').select();
+  }
+  else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    document.getElementById('remaining').focus();
+  }
+  else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    document.getElementById('discount').focus();
+    document.getElementById('discount').select();
+  }
+});
+
+// Generate Invoice button navigation
+document.getElementById('generateInvoice').addEventListener('keydown', (e) => { 
+  if(e.key === 'Enter'){ 
+    e.preventDefault(); 
+    document.getElementById('generateInvoice').click(); 
+  }
+  else if (e.shiftKey && e.key === 'Tab') {
+    e.preventDefault();
+    document.getElementById('addItemBtn').focus();
+  }
+  else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    document.getElementById('discount').focus();
+    document.getElementById('discount').select();
+  }
+  else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    document.getElementById('addItemBtn').focus();
+  }
+  else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    document.getElementById('discount').focus();
+    document.getElementById('discount').select();
+  }
+  else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    addItemRow(true);
+  }
+});
+
+// Add Item button navigation
+document.getElementById('addItemBtn').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    document.getElementById('generateInvoice').focus();
+  }
+  else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    document.querySelector('#salesOrderForm button[type="submit"]').focus();
+  }
+  else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    const firstRow = document.querySelector('#itemsTable tbody tr');
+    if (firstRow) {
+      const firstProd = firstRow.querySelector('.productName');
+      if (firstProd) {
+        firstProd.focus();
+        firstProd.select();
+      }
+    } else {
+      addItemRow(true);
+    }
+  }
+  else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    document.getElementById('discount').focus();
+    document.getElementById('discount').select();
+  }
+});
+
+// Save Order button navigation
+document.querySelector('#salesOrderForm button[type="submit"]').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    document.getElementById('addItemBtn').focus();
+  }
+  else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    document.getElementById('generateInvoice').focus();
+  }
+});
+
+// --- Date Functions ---
+function formatDateDDMMYYYY(dateString) {
+  if (!dateString) return '';
+  
+  const date = new Date(dateString);
+  if (isNaN(date.getTime())) {
+    const parts = dateString.split('-');
+    if (parts.length === 3) {
+      const day = parts[0].padStart(2, '0');
+      const month = parts[1].padStart(2, '0');
+      const year = parts[2];
+      const newDate = new Date(`${year}-${month}-${day}`);
+      if (!isNaN(newDate.getTime())) {
+        return `${day}-${month}-${year}`;
+      }
+    }
+    return dateString;
+  }
+  
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const year = date.getFullYear();
+  
+  return `${day}-${month}-${year}`;
+}
+
+function formatDateForInput(dateString) {
+  if (!dateString) {
+    const today = new Date();
+    const day = String(today.getDate()).padStart(2, '0');
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const year = today.getFullYear();
+    return `${day}-${month}-${year}`;
+  }
+  
+  const ddMMYYYYRegex = /^(\d{1,2})-(\d{1,2})-(\d{4})$/;
+  const match = dateString.match(ddMMYYYYRegex);
+  
+  if (match) {
+    const day = match[1].padStart(2, '0');
+    const month = match[2].padStart(2, '0');
+    const year = match[3];
+    return `${day}-${month}-${year}`;
+  }
+  
+  const date = new Date(dateString);
+  if (isNaN(date.getTime())) {
+    const today = new Date();
+    const day = String(today.getDate()).padStart(2, '0');
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const year = today.getFullYear();
+    return `${day}-${month}-${year}`;
+  }
+  
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const year = date.getFullYear();
+  
+  return `${day}-${month}-${year}`;
+}
+
+function validateDate(input) {
+  const value = input.value.trim();
+  const ddMMYYYYRegex = /^(\d{1,2})-(\d{1,2})-(\d{4})$/;
+  
+  if (!value) {
+    input.setCustomValidity('Date is required');
+    return false;
+  }
+  
+  if (!ddMMYYYYRegex.test(value)) {
+    input.setCustomValidity('Please enter date in DD-MM-YYYY format');
+    return false;
+  }
+  
+  const match = value.match(ddMMYYYYRegex);
+  const day = parseInt(match[1], 10);
+  const month = parseInt(match[2], 10);
+  const year = parseInt(match[3], 10);
+  
+  if (month < 1 || month > 12) {
+    input.setCustomValidity('Month must be between 01 and 12');
+    return false;
+  }
+  
+  const daysInMonth = new Date(year, month, 0).getDate();
+  if (day < 1 || day > daysInMonth) {
+    input.setCustomValidity(`Day must be between 01 and ${daysInMonth} for month ${month}`);
+    return false;
+  }
+  
+  if (year < 1900 || year > 2100) {
+    input.setCustomValidity('Year must be between 1900 and 2100');
+    return false;
+  }
+  
+  input.setCustomValidity('');
+  return true;
+}
+
+function convertToYYYYMMDD(ddMMYYYY) {
+  if (!ddMMYYYY) return '';
+  
+  const parts = ddMMYYYY.split('-');
+  if (parts.length !== 3) return ddMMYYYY;
+  
+  const day = parts[0].padStart(2, '0');
+  const month = parts[1].padStart(2, '0');
+  const year = parts[2];
+  
+  return `${year}-${month}-${day}`;
+}
+
+// --- Add item row ---
+let productSearchDebounceTimers = new WeakMap();
+
+function removeProductFromSelection(productId) {
+  if (productId) {
+    selectedProductIds.delete(parseInt(productId));
+    console.log(`Product ${productId} removed from selectedProductIds. Current set:`, Array.from(selectedProductIds));
+  }
+}
+
+// ENHANCED KEYBOARD NAVIGATION FOR TABLE
+function setupTableKeyboardNavigation() {
+  const table = document.getElementById('itemsTable');
+  if (!table) return;
+  
+  table.addEventListener('keydown', function(e) {
+    const target = e.target;
+    const row = target.closest('tr');
+    if (!row) return;
+    
+    const inputs = Array.from(row.querySelectorAll('input, select, button'));
+    const currentIndex = inputs.indexOf(target);
+    
+    if (currentIndex === -1) return;
+    
+    // LEFT ARROW
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      if (currentIndex > 0) {
+        inputs[currentIndex - 1].focus();
+        if (inputs[currentIndex - 1].select) inputs[currentIndex - 1].select();
+      } else {
+        // Move to previous row's last input
+        const prevRow = row.previousElementSibling;
+        if (prevRow) {
+          const prevInputs = Array.from(prevRow.querySelectorAll('input, select, button'));
+          if (prevInputs.length > 0) {
+            prevInputs[prevInputs.length - 1].focus();
+            if (prevInputs[prevInputs.length - 1].select) prevInputs[prevInputs.length - 1].select();
+          }
+        }
+      }
+    }
+    
+    // RIGHT ARROW
+    else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      if (currentIndex < inputs.length - 1) {
+        inputs[currentIndex + 1].focus();
+        if (inputs[currentIndex + 1].select) inputs[currentIndex + 1].select();
+      } else {
+        // Move to next row's first input
+        const nextRow = row.nextElementSibling;
+        if (nextRow) {
+          const nextInputs = Array.from(nextRow.querySelectorAll('input, select, button'));
+          if (nextInputs.length > 0) {
+            nextInputs[0].focus();
+            if (nextInputs[0].select) nextInputs[0].select();
+          }
+        } else {
+          // If no next row, focus on Add Item button
+          document.getElementById('addItemBtn').focus();
+        }
+      }
+    }
+    
+    // UP ARROW
+    else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prevRow = row.previousElementSibling;
+      if (prevRow) {
+        const prevInputs = Array.from(prevRow.querySelectorAll('input, select, button'));
+        if (prevInputs.length > currentIndex && prevInputs[currentIndex]) {
+          prevInputs[currentIndex].focus();
+          if (prevInputs[currentIndex].select) prevInputs[currentIndex].select();
+        } else if (prevInputs.length > 0) {
+          prevInputs[prevInputs.length - 1].focus();
+          if (prevInputs[prevInputs.length - 1].select) prevInputs[prevInputs.length - 1].select();
+        }
+      } else {
+        // If first row, focus on last price button
+        document.getElementById('lastPriceToggleBtn').focus();
+      }
+    }
+    
+    // DOWN ARROW
+    else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const nextRow = row.nextElementSibling;
+      if (nextRow) {
+        const nextInputs = Array.from(nextRow.querySelectorAll('input, select, button'));
+        if (nextInputs.length > currentIndex && nextInputs[currentIndex]) {
+          nextInputs[currentIndex].focus();
+          if (nextInputs[currentIndex].select) nextInputs[currentIndex].select();
+        } else if (nextInputs.length > 0) {
+          nextInputs[nextInputs.length - 1].focus();
+          if (nextInputs[nextInputs.length - 1].select) nextInputs[nextInputs.length - 1].select();
+        }
+      } else {
+        // If last row, focus on discount field
+        document.getElementById('discount').focus();
+        document.getElementById('discount').select();
+      }
+    }
+  });
+}
+
+async function addItemRow(focusImmediately = true){
+  const rows = document.querySelectorAll('#itemsTable tbody tr');
+  let hasZeroQuantity = false;
+  
+  rows.forEach(row => {
+    const qtyInput = row.querySelector('.qty');
+    if (qtyInput && (parseFloat(qtyInput.value) || 0) <= 0) {
+      hasZeroQuantity = true;
+      qtyInput.classList.add('quantity-zero-warning');
+      showAlert('Please set quantity greater than 0 for all items before adding new product', 'warning');
+    }
+  });
+  
+  if (hasZeroQuantity) {
+    return;
+  }
+  
+  const tbody = document.querySelector("#itemsTable tbody");
+  const row = document.createElement('tr');
+  const rowId = 'row_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+
+  row.id = rowId;
+  row.innerHTML = `
+    <td class="product-search" style="position:relative;">
+      <input type="text" class="form-control productName" placeholder="Search product" autocomplete="off" required/>
+      <div class="search-suggestions" aria-hidden="true" style="display:none; position:absolute; top:100%; left:0; z-index:1000;"></div>
+      <div class="stock-warning" style="display:none"></div>
+      <div class="product-duplicate-warning" style="display:none">This product is already added</div>
+      <div class="price-warning-box" style="display:none"></div>
+      <div class="debug-info" style="display:none"></div>
+    </td>
+    <td><select class="form-control unitSelect" aria-label="Unit"></select></td>
+    <td class="description"></td>
+    <td><input type="number" class="form-control qty" value="1" min="0.01" step="0.01"/></td>
+    <td class="hidden-col" style="display:none;"><input type="hidden" class="purchasePrice" value="0" /></td>
+    <td><input type="number" class="form-control sellingPrice" value="0" step="0.01"/></td>
+    <td class="total">0</td>
+    <td><button type="button" class="btn btn-danger btn-sm removeItem" aria-label="Remove item"><i class="bi bi-trash"></i></button></td>
+  `;
+  tbody.appendChild(row);
+
+  const productInput = row.querySelector('.productName');
+  const suggestionsBox = row.querySelector('.search-suggestions');
+  const stockWarning = row.querySelector('.stock-warning');
+  const duplicateWarning = row.querySelector('.product-duplicate-warning');
+  const priceWarningBox = row.querySelector('.price-warning-box');
+  const debugInfo = row.querySelector('.debug-info');
+  const unitSelect = row.querySelector('.unitSelect');
+  const qtyInput = row.querySelector('.qty');
+  const purchasePriceInput = row.querySelector('.purchasePrice');
+  const sellingPriceInput = row.querySelector('.sellingPrice');
+  const removeBtn = row.querySelector('.removeItem');
+  const descTd = row.querySelector('.description');
+
+  try{
+    const units = await cachedFetchJSON(`${API_BASE}units/`, 'units');
+    unitSelect.innerHTML = '';
+    units.forEach(u => { 
+      const opt = document.createElement('option'); 
+      opt.value = u.id; 
+      opt.textContent = u.name; 
+      opt.dataset.item = u.item || 1; 
+      unitSelect.appendChild(opt); 
+    });
+  }catch(e){ 
+    unitSelect.innerHTML = `<option value="1" data-item="1">Unit</option>`; 
+  }
+
+  async function ensureProducts(){ 
+    if(!window._cache.products){ 
+      try{ 
+        window._cache.products = await cachedFetchJSON(`${API_BASE}products/`, 'products'); 
+      } catch(e){ 
+        window._cache.products = []; 
+      } 
+    } 
+    return window._cache.products; 
+  }
+
+  async function getCustomerLastPrice(customerId, productId) {
+    if (!customerId || !productId) {
+      return null;
+    }
+    
+    try {
+      const response = await fetch(`${API_BASE}customer-price-history/last-price/${customerId}/${productId}`);
+      
+      if (!response.ok) {
+        console.warn(`Last price fetch failed: ${response.status}`);
+        const simpleResponse = await fetch(`${API_BASE}customer-price-history/simple-last-price/${customerId}/${productId}`);
+        if (simpleResponse.ok) {
+          const data = await simpleResponse.json();
+          return data;
+        }
+        return null;
+      }
+      
+      const data = await response.json();
+      
+      if (data.found && data.last_unit_price) {
+        return {
+          price: data.last_unit_price,
+          date: data.last_purchase_date,
+          quantity: data.last_quantity
+        };
+      } else if (data.suggested_price) {
+        return {
+          price: data.suggested_price,
+          isSuggested: true
+        };
+      }
+      return null;
+      
+    } catch (error) {
+      console.error('Error fetching last price:', error);
+      return null;
+    }
+  }
+
+  // ========== FIXED: Product search with keyboard navigation ==========
+  let currentSuggestionIndex = -1;
+  
+  productInput.addEventListener('input', async () => {
+    clearTimeout(productSearchDebounceTimers.get(productInput));
+    const timer = setTimeout(async () => {
+      const q = productInput.value.trim().toLowerCase();
+      suggestionsBox.innerHTML = '';
+      duplicateWarning.style.display = 'none';
+      currentSuggestionIndex = -1; // Reset index on new search
+      
+      if(!q){ suggestionsBox.style.display = 'none'; return; }
+      
+      const products = await ensureProducts();
+      
+      // Filter products
+      const filtered = products.filter(p => {
+        const name = (p.name||'').toLowerCase();
+        const code = p.code ? p.code.toLowerCase() : '';
+        
+        if (name === q || code === q) return true;
+        if (name.startsWith(q) || code.startsWith(q)) return true;
+        
+        const words = name.split(' ');
+        for (let word of words) {
+          if (word.startsWith(q)) return true;
+        }
+        
+        if (name.includes(q) || code.includes(q)) return true;
+        
+        return false;
+      });
+      
+      // ENHANCED RELEVANCE SORTING
+      filtered.sort((a, b) => {
+        const aName = a.name.toLowerCase();
+        const bName = b.name.toLowerCase();
+        const aCode = a.code ? a.code.toLowerCase() : '';
+        const bCode = b.code ? b.code.toLowerCase() : '';
+        
+        // Exact match on name
+        if (aName === q && bName !== q) return -1;
+        if (bName === q && aName !== q) return 1;
+        
+        // Exact match on code
+        if (aCode === q && bCode !== q) return -1;
+        if (bCode === q && aCode !== q) return 1;
+        
+        // Starts with name
+        if (aName.startsWith(q) && !bName.startsWith(q)) return -1;
+        if (bName.startsWith(q) && !aName.startsWith(q)) return 1;
+        
+        // Starts with code
+        if (aCode.startsWith(q) && !bCode.startsWith(q)) return -1;
+        if (bCode.startsWith(q) && !aCode.startsWith(q)) return 1;
+        
+        // Word starts with
+        const aWords = aName.split(' ');
+        const bWords = bName.split(' ');
+        const aWordMatch = aWords.some(word => word.startsWith(q));
+        const bWordMatch = bWords.some(word => word.startsWith(q));
+        
+        if (aWordMatch && !bWordMatch) return -1;
+        if (bWordMatch && !aWordMatch) return 1;
+        
+        // Contains
+        if (aName.includes(q) && !bName.includes(q)) return -1;
+        if (bName.includes(q) && !aName.includes(q)) return 1;
+        
+        return 0;
+      });
+      
+      const available = filtered.filter(p => !selectedProductIds.has(p.id));
+      const alreadyAdded = filtered.filter(p => selectedProductIds.has(p.id));
+      
+      if (available.length === 0 && alreadyAdded.length === 0) {
+        const d = document.createElement('div');
+        d.className = 'no-results';
+        d.textContent = 'No product found';
+        suggestionsBox.appendChild(d);
+      } else {
+        // Show available products first
+        available.slice(0, 40).forEach(p => {
+          const suggestionDiv = document.createElement('div');
+          suggestionDiv.className = 'product-suggestion';
+          suggestionDiv.tabIndex = 0;
+          suggestionDiv.dataset.id = p.id;
+          suggestionDiv.dataset.purchase = p.purchase_price || 0;
+          suggestionDiv.dataset.selling = p.selling_price || 0;
+          suggestionDiv.dataset.stock = p.stock_quantity || 0;
+          suggestionDiv.dataset.unit = p.unit_id || '';
+          suggestionDiv.dataset.name = p.name;
+          
+          suggestionDiv.innerHTML = `${p.name} - ₹${p.selling_price || 0} ${p.stock_quantity > 0 ? `(${p.stock_quantity} in stock)` : '<span class="out-of-stock">Out of stock</span>'}`;
+          
+          suggestionDiv.addEventListener('click', () => selectProduct(p));
+          suggestionDiv.addEventListener('keypress', (ev) => { if (ev.key === 'Enter') selectProduct(p); });
+          suggestionsBox.appendChild(suggestionDiv);
+        });
+        
+        if (alreadyAdded.length > 0) {
+          const separator = document.createElement('div');
+          separator.className = 'already-added-separator';
+          separator.textContent = 'Already added to order';
+          suggestionsBox.appendChild(separator);
+          
+          alreadyAdded.slice(0, 10).forEach(p => {
+            const suggestionDiv = document.createElement('div');
+            suggestionDiv.className = 'product-suggestion';
+            suggestionDiv.style.opacity = '0.6';
+            suggestionDiv.tabIndex = 0;
+            suggestionDiv.dataset.id = p.id;
+            suggestionDiv.dataset.name = p.name;
+            
+            suggestionDiv.innerHTML = `${p.name} - <span style="color:#dc3545;">Already in order</span>`;
+            
+            suggestionDiv.addEventListener('click', () => {
+              showAlert('This product is already added to the order', 'warning');
+              duplicateWarning.style.display = 'block';
+              duplicateWarning.textContent = 'This product is already added';
+              productInput.value = '';
+              suggestionsBox.style.display = 'none';
+            });
+            
+            suggestionDiv.addEventListener('keypress', (ev) => { 
+              if (ev.key === 'Enter') {
+                showAlert('This product is already added to the order', 'warning');
+                duplicateWarning.style.display = 'block';
+                duplicateWarning.textContent = 'This product is already added';
+                productInput.value = '';
+                suggestionsBox.style.display = 'none';
+              }
+            });
+            
+            suggestionsBox.appendChild(suggestionDiv);
+          });
+        }
+      }
+      
+      suggestionsBox.style.display = 'block';
+    }, 180);
+    productSearchDebounceTimers.set(productInput, timer);
+  });
+
+  // ========== FIXED: Keyboard navigation for product search with event propagation control ==========
+  productInput.addEventListener('keydown', (e) => {
+    const visible = suggestionsBox.style.display !== 'none';
+    const selectableItems = Array.from(suggestionsBox.querySelectorAll('.product-suggestion')); // Only selectable items
+    
+    if (selectableItems.length > 0 && visible) {
+      
+      // DOWN ARROW - Suggestions mein neeche jana
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        e.stopPropagation(); // YEH IMPORTANT HAI - EVENT KO TABLE TAK POHUCHNE SE ROKTA HAI
+        
+        // Remove current focus
+        if (currentSuggestionIndex >= 0 && currentSuggestionIndex < selectableItems.length) {
+          selectableItems[currentSuggestionIndex].classList.remove('focused');
+        }
+        
+        // Move to next index
+        currentSuggestionIndex = (currentSuggestionIndex + 1) % selectableItems.length;
+        
+        // Add focus to new item
+        selectableItems[currentSuggestionIndex].classList.add('focused');
+        selectableItems[currentSuggestionIndex].scrollIntoView({ block: 'nearest' });
+      }
+      
+      // UP ARROW - Suggestions mein uppar jana
+      else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        e.stopPropagation(); // YEH BHI IMPORTANT HAI
+        
+        // Remove current focus
+        if (currentSuggestionIndex >= 0 && currentSuggestionIndex < selectableItems.length) {
+          selectableItems[currentSuggestionIndex].classList.remove('focused');
+        }
+        
+        // Move to previous index
+        currentSuggestionIndex = (currentSuggestionIndex - 1 + selectableItems.length) % selectableItems.length;
+        
+        // Add focus to new item
+        selectableItems[currentSuggestionIndex].classList.add('focused');
+        selectableItems[currentSuggestionIndex].scrollIntoView({ block: 'nearest' });
+      }
+      
+      // ENTER KEY - Selected product choose karo
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        
+        if (currentSuggestionIndex >= 0 && currentSuggestionIndex < selectableItems.length) {
+          const selectedItem = selectableItems[currentSuggestionIndex];
+          const productId = selectedItem.dataset.id;
+          const products = window._cache.products || [];
+          const product = products.find(p => p.id == productId);
+          if (product) {
+            selectProduct(product);
+          }
+        } else if (selectableItems.length > 0) {
+          // Agar koi focus nahi hai toh first product select karo
+          const productId = selectableItems[0].dataset.id;
+          const products = window._cache.products || [];
+          const product = products.find(p => p.id == productId);
+          if (product) {
+            selectProduct(product);
+          }
+        }
+      }
+      
+      // ESCAPE KEY - Suggestions band karo
+      else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        suggestionsBox.style.display = 'none';
+        currentSuggestionIndex = -1;
+      }
+      
+      // TAB KEY - Normal tab behavior (suggestions band)
+      else if (e.key === 'Tab') {
+        suggestionsBox.style.display = 'none';
+        currentSuggestionIndex = -1;
+        // Tab ko normally behave do - hum event rok nahi rahe
+      }
+      
+      // AGAR SUGGESTIONS VISIBLE HAIN TOH BAKI KE ARROW KEYS KO IGNORE KARO
+      else if (e.key.startsWith('Arrow')) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      
+    } else {
+      // JAB SUGGESTIONS VISIBLE NAHI HAIN - NORMAL TABLE NAVIGATION
+      
+      // Arrow keys ko table navigation ke liye allow karo
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        const prevRow = row.previousElementSibling;
+        if (prevRow) {
+          const prevProduct = prevRow.querySelector('.productName');
+          if (prevProduct) {
+            prevProduct.focus();
+            prevProduct.select();
+          }
+        } else {
+          document.getElementById('lastPriceToggleBtn').focus();
+        }
+      }
+      else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        unitSelect.focus();
+      }
+      else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        document.getElementById('lastPriceToggleBtn').focus();
+      }
+      else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        unitSelect.focus();
+      }
+    }
+  });
+
+  async function selectProduct(p){
+    if (selectedProductIds.has(p.id)) {
+      duplicateWarning.style.display = 'block';
+      duplicateWarning.textContent = 'This product is already added to the order';
+      productInput.value = '';
+      suggestionsBox.style.display = 'none';
+      showAlert('This product is already added to the order', 'warning');
+      
+      setTimeout(() => {
+        const existingRow = document.querySelector(`#itemsTable tbody tr .productName[data-product-id="${p.id}"]`);
+        if (existingRow) {
+          const row = existingRow.closest('tr');
+          const qtyInput = row.querySelector('.qty');
+          if (qtyInput) {
+            qtyInput.focus();
+            qtyInput.select();
+          }
+        }
+      }, 100);
+      return;
+    }
+    
+    productInput.value = p.name;
+    productInput.dataset.productId = p.id;
+    
+    selectedProductIds.add(p.id);
+    duplicateWarning.style.display = 'none';
+    
+    const sellingPrice = parseFloat(p.selling_price) || 0;
+    const purchasePrice = parseFloat(p.purchase_price) || 0;
+    const rowId = row.id;
+    
+    originalPrices.set(rowId, {
+      originalPrice: sellingPrice,
+      purchasePrice: purchasePrice,
+      productId: p.id,
+      isLastPriceApplied: false
+    });
+    
+    sellingPriceInput.value = fmtNoDecimal(sellingPrice);
+    purchasePriceInput.value = (p.purchase_price != null) ? String(Number(p.purchase_price).toFixed(2)) : '0.00';
+    productInput.dataset.stock = p.stock_quantity || 0;
+    
+    if (p.unit_id) unitSelect.value = p.unit_id;
+    updateDescription(); 
+    checkPriceWarning(); 
+    updateTotals();
+    
+    suggestionsBox.innerHTML = '';
+    suggestionsBox.style.display = 'none';
+    
+    stockWarning.style.display = 'none';
+    
+    if (lastPriceEnabled) {
+      const customerId = parseInt(document.getElementById('customerIdHidden').value);
+      if (customerId) {
+        applyLastPriceToRow(row, customerId, p.id);
+      }
+    }
+    
+    setTimeout(() => {
+      qtyInput.focus();
+      qtyInput.select();
+    }, 10);
+  }
+
+  // ========== UPDATED DESCRIPTION LOGIC ==========
+  // Show description only when there are full units (e.g., "1 CTN" or "1 CTN + 5")
+  // When only pieces remain (e.g., "5"), show nothing (blank)
+  function updateDescription(){
+    const qty = parseFloat(qtyInput.value) || 0;
+    const selectedUnit = unitSelect.options[unitSelect.selectedIndex];
+    const unitItemCount = parseInt(selectedUnit?.dataset.item) || 1;
+    let desc = '';
+    
+    // Calculate full units and remaining pieces
+    const fullUnits = Math.floor(qty / unitItemCount);
+    const remaining = qty % unitItemCount;
+    
+    // Only show description if there is at least 1 full unit
+    if (fullUnits > 0) {
+      desc = `${fullUnits} ${selectedUnit.textContent}`;
+      // Add remaining pieces if any
+      if (remaining > 0) {
+        desc += ` + ${remaining}`;
+      }
+    }
+    // If no full units (only pieces), desc remains empty string (blank)
+    
+    descTd.textContent = desc;
+    
+    // Stock warning remains same
+    const stock = parseFloat(productInput.dataset.stock) || 0;
+    if(qty > stock){
+      stockWarning.textContent = `Cannot sell ${fmtNoDecimal(qty)} items. Only ${fmtNoDecimal(stock)} in stock.`;
+      stockWarning.style.display = 'block';
+      qtyInput.value = stock;
+      updateDescription(); // Recursive call after setting stock
+    } else {
+      stockWarning.style.display = 'none';
+    }
+  }
+
+  function checkPriceWarning(){
+    const pPrice = parseFloat(purchasePriceInput.value) || 0; 
+    const sPrice = parseFloat(sellingPriceInput.value) || 0;
+    
+    if(pPrice > 0 && sPrice < pPrice){ 
+      sellingPriceInput.classList.add('is-invalid');
+      return false;
+    } else {
+      sellingPriceInput.classList.remove('is-invalid');
+      return true;
+    }
+  }
+
+  // UNIT SELECT KEYBOARD NAVIGATION - ENHANCED
+  unitSelect.addEventListener('keydown', (e) => { 
+    if(e.key === 'Enter'){ 
+      e.preventDefault(); 
+      qtyInput.focus();
+      qtyInput.select();
+    }
+    else if (e.shiftKey && e.key === 'Tab') {
+      e.preventDefault();
+      productInput.focus();
+      productInput.select();
+    }
+    else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      productInput.focus();
+      productInput.select();
+    }
+    else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      qtyInput.focus();
+      qtyInput.select();
+    }
+    else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      productInput.focus();
+      productInput.select();
+    }
+    else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      qtyInput.focus();
+      qtyInput.select();
+    }
+  });
+
+  // QTY INPUT KEYBOARD NAVIGATION - ENHANCED
+  qtyInput.addEventListener('input', () => { 
+    const qty = parseFloat(qtyInput.value) || 0;
+    if (qty <= 0) {
+      qtyInput.classList.add('quantity-zero-warning');
+    } else {
+      qtyInput.classList.remove('quantity-zero-warning');
+    }
+    updateDescription(); 
+    checkPriceWarning(); 
+    updateTotals(); 
+  });
+  
+  qtyInput.addEventListener('keydown', (e) => { 
+    if(e.key === 'Enter'){
+      e.preventDefault();
+      const qty = parseFloat(qtyInput.value) || 0;
+      if (qty > 0) {
+        sellingPriceInput.focus();
+        sellingPriceInput.select();
+      } else {
+        showAlert('Please enter quantity greater than 0', 'warning');
+        qtyInput.focus();
+        qtyInput.select();
+      }
+    }
+    else if (e.shiftKey && e.key === 'Tab') {
+      e.preventDefault();
+      unitSelect.focus();
+    }
+    else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      unitSelect.focus();
+    }
+    else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      sellingPriceInput.focus();
+      sellingPriceInput.select();
+    }
+    else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      unitSelect.focus();
+    }
+    else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      sellingPriceInput.focus();
+      sellingPriceInput.select();
+    }
+  });
+  
+  sellingPriceInput.addEventListener('input', () => { 
+    checkPriceWarning(); 
+    updateTotals(); 
+  });
+  
+  // SELLING PRICE KEYBOARD NAVIGATION - ENHANCED
+  sellingPriceInput.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter'){
+      e.preventDefault();
+      updateDescription(); 
+      const priceValid = checkPriceWarning(); 
+      updateTotals();
+      
+      if (!priceValid) {
+        sellingPriceInput.focus();
+        sellingPriceInput.select();
+        return;
+      }
+      
+      const qty = parseFloat(qtyInput.value) || 0;
+      if (qty > 0) {
+        addItemRow(true);
+        setTimeout(() => {
+          const last = document.querySelectorAll('#itemsTable tbody .productName');
+          if(last.length) {
+            last[last.length-1].focus();
+            last[last.length-1].select();
+          }
+        }, 60);
+      } else {
+        showAlert('Please enter quantity greater than 0 before adding new item', 'warning');
+        qtyInput.focus();
+        qtyInput.select();
+      }
+    }
+    else if (e.shiftKey && e.key === 'Tab') {
+      e.preventDefault();
+      qtyInput.focus();
+      qtyInput.select();
+    }
+    else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      qtyInput.focus();
+      qtyInput.select();
+    }
+    else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      const removeBtn = row.querySelector('.removeItem');
+      if (removeBtn) {
+        removeBtn.focus();
+      }
+    }
+    else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      qtyInput.focus();
+      qtyInput.select();
+    }
+    else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const nextRow = row.nextElementSibling;
+      if (nextRow) {
+        const nextProduct = nextRow.querySelector('.productName');
+        if (nextProduct) {
+          nextProduct.focus();
+          nextProduct.select();
+        }
+      } else {
+        addItemRow(true);
+      }
+    }
+  });
+  
+  unitSelect.addEventListener('input', () => { 
+    updateDescription(); 
+    updateTotals(); 
+  });
+  
+  // REMOVE BUTTON KEYBOARD NAVIGATION - ENHANCED
+  removeBtn.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      sellingPriceInput.focus();
+      sellingPriceInput.select();
+    }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const nextRow = row.nextElementSibling;
+      if (nextRow) {
+        const nextProduct = nextRow.querySelector('.productName');
+        if (nextProduct) {
+          nextProduct.focus();
+          nextProduct.select();
+        }
+      } else {
+        addItemRow(true);
+      }
+    }
+    else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      sellingPriceInput.focus();
+      sellingPriceInput.select();
+    }
+  });
+
+  removeBtn.addEventListener('click', () => { 
+    const productId = productInput.dataset.productId;
+    
+    removeProductFromSelection(productId);
+    
+    originalPrices.delete(rowId);
+    
+    row.remove(); 
+    
+    updateTotals(); 
+    
+    console.log(`Row removed. Product ${productId} cleaned up from selectedProductIds.`);
+  });
+
+  document.addEventListener('click', (ev) => {
+    if (!productInput.contains(ev.target) && !suggestionsBox.contains(ev.target)) {
+      suggestionsBox.style.display = 'none';
+      currentSuggestionIndex = -1;
+    }
+  });
+
+  updateDescription(); 
+  checkPriceWarning(); 
+  updateTotals();
+  if(focusImmediately) setTimeout(() => {
+    productInput.focus();
+    productInput.select();
+  }, 30);
+}
+
+// UPDATED: Totals calculation with walk-in auto-payment
+function updateTotals(){
+  let subtotal = 0;
+  document.querySelectorAll('#itemsTable tbody tr').forEach(row => {
+    const qty = parseFloat(row.querySelector('.qty').value) || 0;
+    const price = parseFloat(row.querySelector('.sellingPrice').value) || 0;
+    const rowTotal = qty * price;
+    row.querySelector('.total').textContent = fmtNoDecimal(rowTotal);
+    subtotal += rowTotal;
+  });
+  
+  const disc = parseFloat(document.getElementById('discount').value) || 0;
+  const orderTotal = Math.max(0, subtotal - disc);
+  
+  const grandTotal = orderTotal + customerDueBalance;
+  const paid = parseFloat(document.getElementById('paidAmount').value) || 0;
+  const due = grandTotal - paid;
+  
+  document.getElementById('orderTotal').textContent = fmtNoDecimal(orderTotal);
+  document.getElementById('remaining').value = fmt(due);
+  document.getElementById('status').value = Number(due) === 0 ? 'paid' : (Number(due) < 0 ? 'paid (extra)' : 'pending');
+  
+  subtotalDisplay.textContent = fmtNoDecimal(subtotal);
+  discountDisplay.textContent = fmtNoDecimal(disc);
+  previousBalanceDisplay.textContent = fmtNoDecimal(customerDueBalance);
+  grandTotalDisplay.textContent = fmtNoDecimal(grandTotal);
+  paidDisplay.textContent = fmtNoDecimal(paid);
+  dueDisplay.textContent = fmtNoDecimal(due);
+  
+  summarySubtotal.textContent = fmtNoDecimal(subtotal);
+  summaryDiscount.textContent = fmtNoDecimal(disc);
+  summaryOrderTotal.textContent = fmtNoDecimal(orderTotal);
+  summaryPreviousBalance.textContent = fmtNoDecimal(customerDueBalance);
+  summaryGrandTotal.textContent = fmtNoDecimal(grandTotal);
+  summaryPaidAmount.textContent = fmtNoDecimal(paid);
+  summaryRemaining.textContent = fmtNoDecimal(due);
+  
+  console.log(`New Frontend Calculation:`);
+  console.log(`Subtotal: ${subtotal} - Discount: ${disc} = Total: ${orderTotal}`);
+  console.log(`Total: ${orderTotal} + Previous Balance: ${customerDueBalance} = Grand Total: ${grandTotal}`);
+  console.log(`Grand Total: ${grandTotal} - Paid: ${paid} = Due Amount: ${due}`);
+  
+  // FIX: Auto-update paid amount for walk-in customer when totals change (works with any grand total)
+  if (selectedCustomerData && selectedCustomerData.isWalkin) {
+    const newGrandTotal = parseFloat(grandTotalDisplay.textContent) || 0;
+    const currentPaid = parseFloat(document.getElementById('paidAmount').value) || 0;
+    
+    // Only update if paid amount is different from grand total
+    if (Math.abs(currentPaid - newGrandTotal) > 0.01) {
+      console.log(`Walk-in customer: Updating paid amount from ${currentPaid} to ${newGrandTotal}`);
+      document.getElementById('paidAmount').value = newGrandTotal;
+      
+      // Update remaining and due
+      const updatedPaid = newGrandTotal;
+      const updatedDue = newGrandTotal - updatedPaid;
+      document.getElementById('remaining').value = fmt(updatedDue);
+      document.getElementById('status').value = updatedDue === 0 ? 'paid' : (updatedDue < 0 ? 'paid (extra)' : 'pending');
+      
+      // Update displays
+      paidDisplay.textContent = fmtNoDecimal(updatedPaid);
+      dueDisplay.textContent = fmtNoDecimal(updatedDue);
+      summaryPaidAmount.textContent = fmtNoDecimal(updatedPaid);
+      summaryRemaining.textContent = fmtNoDecimal(updatedDue);
+    }
+  }
+}
+
+// Function to apply last price to a single row
+async function applyLastPriceToRow(row, customerId, productId) {
+  const sellingPriceInput = row.querySelector('.sellingPrice');
+  const rowId = row.id;
+  
+  if (!sellingPriceInput) return;
+  
+  try {
+    const lastPriceData = await getCustomerLastPrice(customerId, productId);
+    
+    if (lastPriceData && lastPriceData.price) {
+      const currentPrice = parseFloat(sellingPriceInput.value) || 0;
+      const lastPrice = parseFloat(lastPriceData.price);
+      
+      if (!originalPrices.has(rowId)) {
+        originalPrices.set(rowId, {
+          originalPrice: currentPrice,
+          productId: productId,
+          isLastPriceApplied: true,
+          lastPrice: lastPrice
+        });
+      } else {
+        const priceInfo = originalPrices.get(rowId);
+        priceInfo.isLastPriceApplied = true;
+        priceInfo.lastPrice = lastPrice;
+        originalPrices.set(rowId, priceInfo);
+      }
+      
+      sellingPriceInput.value = fmtNoDecimal(lastPrice);
+      updateTotals();
+      
+      return true;
+    }
+  } catch (error) {
+    console.error(`Error applying last price for row ${rowId}:`, error);
+  }
+  
+  return false;
+}
+
+// Function to restore original price for a row
+function restoreOriginalPriceForRow(row) {
+  const sellingPriceInput = row.querySelector('.sellingPrice');
+  const rowId = row.id;
+  
+  if (!sellingPriceInput) return false;
+  
+  const priceInfo = originalPrices.get(rowId);
+  if (priceInfo && priceInfo.isLastPriceApplied) {
+    sellingPriceInput.value = fmtNoDecimal(priceInfo.originalPrice);
+    priceInfo.isLastPriceApplied = false;
+    originalPrices.set(rowId, priceInfo);
+    updateTotals();
+    return true;
+  }
+  
+  return false;
+}
+
+// Function to apply last prices to all rows
+async function applyLastPricesToAllRows() {
+  const customerId = parseInt(document.getElementById('customerIdHidden').value);
+  
+  if (!customerId) {
+    console.log('No customer selected, skipping last price application');
+    return;
+  }
+  
+  const rows = document.querySelectorAll('#itemsTable tbody tr');
+  let appliedCount = 0;
+  
+  for (const row of rows) {
+    const productInput = row.querySelector('.productName');
+    const productId = productInput?.dataset.productId;
+    
+    if (productId) {
+      const success = await applyLastPriceToRow(row, customerId, productId);
+      if (success) {
+        appliedCount++;
+      }
+    }
+  }
+  
+  console.log(`Applied last prices to ${appliedCount} rows`);
+  if (appliedCount > 0) {
+    showAlert(`Applied last purchase prices to ${appliedCount} products`, 'success');
+  }
+}
+
+// Function to restore original prices for all rows
+function restoreOriginalPricesForAllRows() {
+  const rows = document.querySelectorAll('#itemsTable tbody tr');
+  let restoredCount = 0;
+  
+  for (const row of rows) {
+    const success = restoreOriginalPriceForRow(row);
+    if (success) {
+      restoredCount++;
+    }
+  }
+  
+  console.log(`Restored original prices for ${restoredCount} rows`);
+  if (restoredCount > 0) {
+    showAlert(`Restored original prices for ${restoredCount} products`, 'info');
+  }
+}
+
+// Toggle last price feature
+async function toggleLastPrice() {
+  const toggleBtn = document.getElementById('lastPriceToggleBtn');
+  
+  if (lastPriceEnabled) {
+    toggleBtn.innerHTML = '<i class="bi bi-toggle-off"></i><span class="toggle-text">Last Price: OFF</span>';
+    toggleBtn.classList.remove('active');
+    
+    restoreOriginalPricesForAllRows();
+    lastPriceEnabled = false;
+    showAlert('Last price feature turned OFF - Restored original prices', 'info');
+  } else {
+    const customerId = parseInt(document.getElementById('customerIdHidden').value);
+    
+    if (!customerId) {
+      showAlert('Please select a customer first to use last price feature', 'warning');
+      return;
+    }
+    
+    toggleBtn.innerHTML = '<i class="bi bi-toggle-on"></i><span class="toggle-text">Last Price: ON</span>';
+    toggleBtn.classList.add('active');
+    
+    await applyLastPricesToAllRows();
+    lastPriceEnabled = true;
+    showAlert('Last price feature turned ON - Applied last purchase prices', 'success');
+  }
+}
+
+// Helper function to get customer last price
+async function getCustomerLastPrice(customerId, productId) {
+  if (!customerId || !productId) {
+    return null;
+  }
+  
+  try {
+    const response = await fetch(`${API_BASE}customer-price-history/last-price/${customerId}/${productId}`);
+    
+    if (!response.ok) {
+      console.warn(`Last price fetch failed: ${response.status}`);
+      return null;
+    }
+    
+    const data = await response.json();
+    
+    if (data.found && data.last_unit_price) {
+      return {
+        price: data.last_unit_price,
+        date: data.last_purchase_date,
+        quantity: data.last_quantity
+      };
+    } else if (data.suggested_price) {
+      return {
+        price: data.suggested_price,
+        isSuggested: true
+      };
+    }
+    return null;
+    
+  } catch (error) {
+    console.error('Error fetching last price:', error);
+    return null;
+  }
+}
+
+// --- Save order ---
+async function saveOrder(generateInvoice = false){
+  console.log('Starting save order process...');
+  
+  const orderDateInput = document.getElementById('orderDate');
+  if (!validateDate(orderDateInput)) {
+    showAlert('Please enter a valid date in DD-MM-YYYY format', 'danger');
+    orderDateInput.focus();
+    return;
+  }
+  
+  const customerId = parseInt(document.getElementById('customerIdHidden').value);
+  const userId = parseInt(document.getElementById('userIdHidden').value);
+  
+  if (!customerId) {
+    showAlert('Please select a customer first', 'danger');
+    customerSearchInput.classList.add('customer-field-warning');
+    customerSearchInput.focus();
+    return;
+  }
+  
+  if (!userId) {
+    showAlert('Please select a sales person (user)', 'danger');
+    userSearchInput.classList.add('user-field-warning');
+    userSearchInput.focus();
+    return;
+  }
+  
+  customerSearchInput.classList.remove('customer-field-warning');
+  userSearchInput.classList.remove('user-field-warning');
+  
+  let hasZeroQuantity = false;
+  document.querySelectorAll('#itemsTable tbody tr').forEach(row => {
+    const qtyInput = row.querySelector('.qty');
+    if (qtyInput && (parseFloat(qtyInput.value) || 0) <= 0) {
+      hasZeroQuantity = true;
+      qtyInput.classList.add('quantity-zero-warning');
+    }
+  });
+  
+  if (hasZeroQuantity) {
+    showAlert('Please set quantity greater than 0 for all items', 'danger');
+    return;
+  }
+  
+  let hasInvalidPrice = false;
+  let invalidPriceDetails = '';
+  document.querySelectorAll('#itemsTable tbody tr').forEach(row => {
+    const purchasePrice = parseFloat(row.querySelector('.purchasePrice')?.value) || 0;
+    const sellingPrice = parseFloat(row.querySelector('.sellingPrice').value) || 0;
+    const productName = row.querySelector('.productName').value;
+    if (purchasePrice > 0 && sellingPrice < purchasePrice) {
+      hasInvalidPrice = true;
+      const difference = (purchasePrice - sellingPrice).toFixed(2);
+      invalidPriceDetails = `"${productName}": Purchase price is ₹${fmtNoDecimal(purchasePrice)}, Selling price is ₹${fmtNoDecimal(sellingPrice)} (₹${difference} lower)`;
+      row.querySelector('.sellingPrice').classList.add('is-invalid');
+    }
+  });
+  
+  if (hasInvalidPrice) {
+    showAlert(`Selling price is lower than purchase price. Details: ${invalidPriceDetails}`, 'danger');
+    return;
+  }
+  
+  console.log(`Customer ID: ${customerId}, User ID: ${userId}`);
+  const orderDate = convertToYYYYMMDD(orderDateInput.value) || new Date().toISOString().split('T')[0];
+  const discount = parseFloat(document.getElementById('discount').value) || 0;
+  
+  let subtotal = 0;
+  document.querySelectorAll('#itemsTable tbody tr').forEach(row => {
+    const qty = parseFloat(row.querySelector('.qty').value) || 0;
+    const price = parseFloat(row.querySelector('.sellingPrice').value) || 0;
+    subtotal += qty * price;
+  });
+  
+  const orderTotal = Math.max(0, subtotal - discount);
+  const grandTotal = orderTotal + customerDueBalance;
+  let paidAmount = parseFloat(document.getElementById('paidAmount').value) || 0;
+
+  // FIX: Auto-pay for walk-in customers (check if customer is walk-in from selected data)
+  if (selectedCustomerData && selectedCustomerData.isWalkin) {
+    console.log(`Walk-in customer: Setting paid amount to grand total: ${grandTotal}`);
+    paidAmount = grandTotal;
+    document.getElementById('paidAmount').value = grandTotal;
+    updateTotals(); // re-run to update due
+  }
+
+  const paymentMethod = document.getElementById('paymentMethod').value;
+
+  const items = [];
+  let valid = true;
+
+  document.querySelectorAll('#itemsTable tbody tr').forEach(row => {
+    const pid = row.querySelector('.productName').dataset.productId;
+    if(!pid){ valid = false; return; }
+    const qty = parseFloat(row.querySelector('.qty').value) || 0;
+    const stock = parseFloat(row.querySelector('.productName').dataset.stock) || 0;
+    if(qty > stock){ showAlert(`Cannot sell more than stock (${stock}) for product.`,'danger'); valid = false; return; }
+    const unit_price = parseFloat(row.querySelector('.sellingPrice').value) || 0;
+    const desc = row.querySelector('.description').textContent;
+    const unit_id = parseInt(row.querySelector('.unitSelect').value);
+    const total_price = qty * unit_price;
+    const purchase_price = parseFloat(row.querySelector('.purchasePrice')?.value) || 0;
+    items.push({ product_id: pid, quantity: qty, unit_price, total_price, unit_id, description: desc, purchase_price });
+  });
+
+  if(!valid){ return; }
+
+  try{
+    // ✅ IMPORTANT: POS sale ke liye status 'completed' send kar rahe hain
+    const orderPayload = { 
+      branch_id: 1, 
+      customer_id: customerId, 
+      user_id: userId,
+      order_date: orderDate, 
+      total_amount: subtotal,
+      discount_amount: discount, 
+      grand_total: orderTotal,
+      status: 'completed'  // ✅ POS sale ka status completed
+    };
+    
+    console.log('Saving order with payload (POS - status completed):', orderPayload);
+    
+    const res = await fetch(`${API_BASE}sales-orders/pos`, {
+      method: 'POST', 
+      headers:{'Content-Type':'application/json'}, 
+      body: JSON.stringify(orderPayload) 
+    });
+    
+    if(!res.ok){ 
+      const text = await res.text(); 
+      throw new Error(text || res.statusText); 
+    }
+    
+    const orderData = await res.json(); 
+    const orderId = orderData.id || orderData.order_number || (Date.now());
+
+    for(const it of items){
+      const itemPayload = {...it, sales_order_id: orderId};
+      try{
+        const resItem = await fetch(`${API_BASE}sales-order-items/`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(itemPayload) });
+        if(!resItem.ok){ const text = await resItem.text(); console.error('Item save failed', text); }
+        try{ await fetch(`${API_BASE}products/${it.product_id}/decrease-stock`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ quantity: it.quantity }) }); }catch(e){ console.warn('decrease-stock failed', e); }
+      }catch(e){ console.error('Failed saving item', e); }
+    }
+
+    try {
+      for (const it of items) {
+        await updateCustomerPriceHistory(orderId, customerId, it.product_id, it.unit_price, it.quantity, it.total_price);
+      }
+    } catch (e) {
+      console.warn('Failed to update customer price history:', e);
+    }
+
+    try {
+      await updateCustomerLedgerForSale(orderId, customerId, orderTotal, paidAmount, paymentMethod);
+    } catch (e) {
+      console.warn('Failed to update customer ledger:', e);
+    }
+
+    let paymentInfo = null;
+    if(paidAmount > 0){
+      const paymentPayload = { sales_order_id: orderId, amount: paidAmount, payment_method: paymentMethod };
+      try{
+        const resPay = await fetch(`${API_BASE}sales-payments/`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(paymentPayload) });
+        if(!resPay.ok){ console.warn('Payment creation responded non-ok - continuing', await resPay.text()); }
+        else { const payData = await resPay.json(); paymentInfo = { method: paymentMethod, amount: paidAmount, id: payData.id || null }; }
+      }catch(e){ console.warn('Payment creation failed', e); }
+    }
+
+    showAlert('Order saved successfully (POS - Completed Status)','success');
+
+    if(generateInvoice){
+      try{ 
+        const fetchOrder = await fetch(`${API_BASE}sales-orders/${orderId}`); 
+        let orderFull = null; 
+        if(fetchOrder.ok) orderFull = await fetchOrder.json(); 
+        
+        if(!window._cache.company) {
+          try {
+            await cachedFetchJSON(`${API_BASE}company/`, 'company');
+          } catch(e) {
+            console.warn('Failed to fetch company data', e);
+          }
+        }
+        
+        renderInvoice(orderFull || orderData, items, paymentInfo); 
+      }
+      catch(e){ 
+        console.error('Error fetching order details', e);
+        renderInvoice(orderData, items, paymentInfo); 
+      }
+    } else { setTimeout(() => location.reload(), 700); }
+  }catch(e){ console.error(e); showAlert('Error: ' + (e.message || e), 'danger'); }
+}
+
+// Update customer price history
+async function updateCustomerPriceHistory(salesOrderId, customerId, productId, unitPrice, quantity, totalPrice) {
+  try {
+    const payload = {
+      customer_id: customerId,
+      product_id: productId,
+      last_unit_price: unitPrice,
+      last_quantity: quantity,
+      last_total_price: totalPrice,
+      last_sales_order_id: salesOrderId,
+      last_invoice_number: `INV-${salesOrderId}`,
+      unit_id: 1
+    };
+    
+    const response = await fetch(`${API_BASE}customer-price-history/`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    
+    if (!response.ok) {
+      console.warn('Failed to update price history:', await response.text());
+    } else {
+      console.log('Price history updated successfully');
+    }
+  } catch (error) {
+    console.warn('Error updating price history:', error);
+  }
+}
+
+// Update customer ledger for sale
+async function updateCustomerLedgerForSale(salesOrderId, customerId, orderTotal, paidAmount, paymentMethod) {
+  try {
+    const salePayload = {
+      customer_id: customerId,
+      transaction_type: 'sale',
+      invoice_number: `INV-${salesOrderId}`,
+      debit: orderTotal,
+      credit: 0,
+      description: `Sale invoice INV-${salesOrderId}`,
+      payment_method: paymentMethod
+    };
+    
+    const saleResponse = await fetch(`${API_BASE}customer-ledger/`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(salePayload)
+    });
+    
+    if (!saleResponse.ok) {
+      console.warn('Failed to create sale ledger entry:', await saleResponse.text());
+    }
+    
+    if (paidAmount > 0) {
+      const paymentPayload = {
+        customer_id: customerId,
+        transaction_type: 'payment',
+        reference_number: `PAY-${salesOrderId}`,
+        debit: 0,
+        credit: paidAmount,
+        description: `Payment for invoice INV-${salesOrderId}`,
+        payment_method: paymentMethod
+      };
+      
+      const paymentResponse = await fetch(`${API_BASE}customer-ledger/`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(paymentPayload)
+      });
+      
+      if (!paymentResponse.ok) {
+        console.warn('Failed to create payment ledger entry:', await paymentResponse.text());
+      }
+    }
+    
+    console.log('Customer ledger updated successfully');
+  } catch (error) {
+    console.warn('Error updating customer ledger:', error);
+  }
+}
+
+// Render invoice with customer due balance and walk-in badge
+function renderInvoice(orderData, items, paymentInfo = null){
+  const company = window._cache.company || {};
+  console.log('Company data:', company);
+  
+  document.getElementById('invoiceSection').classList.add('invoice-clean-layout');
+  
+  document.getElementById('companyName').innerText = company.name || 'Company Name';
+  
+  const companyContactInfo = document.getElementById('companyContactInfo');
+  companyContactInfo.innerHTML = '';
+  
+  if(company.phone) {
+    const phoneDiv = document.createElement('div');
+    phoneDiv.textContent = `Phone: ${company.phone}`;
+    phoneDiv.style.marginBottom = '4px';
+    companyContactInfo.appendChild(phoneDiv);
+  }
+  
+  if(company.address) {
+    let addressLine = '';
+    if(Array.isArray(company.address)) {
+      addressLine = company.address.join(', ');
+    } else {
+      addressLine = String(company.address);
+    }
+    
+    const words = addressLine.split(' ');
+    let line1 = '';
+    let line2 = '';
+    
+    if (words.length <= 4) {
+      line1 = addressLine;
+    } else {
+      const mid = Math.floor(words.length / 2);
+      line1 = words.slice(0, mid).join(' ');
+      line2 = words.slice(mid).join(' ');
+    }
+    
+    if (line1) {
+      const addressLine1 = document.createElement('div');
+      addressLine1.className = 'address-line';
+      addressLine1.textContent = line1;
+      addressLine1.style.marginBottom = '2px';
+      companyContactInfo.appendChild(addressLine1);
+    }
+    
+    if (line2) {
+      const addressLine2 = document.createElement('div');
+      addressLine2.className = 'address-line';
+      addressLine2.textContent = line2;
+      addressLine2.style.marginBottom = '4px';
+      companyContactInfo.appendChild(addressLine2);
+    }
+  } else {
+    const addressDiv = document.createElement('div');
+    addressDiv.textContent = 'Address: Not set';
+    addressDiv.style.marginBottom = '4px';
+    companyContactInfo.appendChild(addressDiv);
+  }
+  
+  const tagline = company.tagline || '';
+  if (tagline && tagline !== 'Your Business Tagline') {
+    const taglineDiv = document.createElement('div');
+    taglineDiv.textContent = tagline;
+    taglineDiv.classList.add('company-tagline-hide-if-default');
+    taglineDiv.style.marginBottom = '4px';
+    companyContactInfo.appendChild(taglineDiv);
+  }
+  
+  const logoEl = document.getElementById('companyLogo');
+  if(company.image_path) { 
+    let logoPath = company.image_path;
+    
+    if (!logoPath.startsWith('http') && !logoPath.startsWith('/')) {
+      if (logoPath.includes('uploads/')) {
+        logoPath = `${API_BASE}${logoPath}`;
+      } else {
+        logoPath = `${API_BASE}uploads/${logoPath}`;
+      }
+    }
+    
+    logoPath += (logoPath.includes('?') ? '&' : '?') + 't=' + Date.now();
+    
+    console.log('Attempting to load logo from:', logoPath);
+    
+    const preloadImage = new Image();
+    preloadImage.onload = function() {
+      console.log('Logo preloaded successfully');
+      logoEl.src = logoPath; 
+      logoEl.style.display = 'block'; 
+      logoEl.alt = company.name || 'Company Logo';
+      logoEl.style.width = '150px';
+      logoEl.style.height = '140px';
+      logoEl.style.objectFit = 'contain';
+    };
+    
+    preloadImage.onerror = function() {
+      console.log('Logo failed to load from path:', logoPath);
+      logoEl.style.display = 'none';
+      
+      const alternativePaths = [
+        `${API_BASE}${company.image_path}`,
+        `uploads/${company.image_path}`,
+        `../uploads/${company.image_path}`,
+        `/${company.image_path}`
+      ];
+      
+      let currentTry = 0;
+      const tryNextPath = () => {
+        if (currentTry < alternativePaths.length) {
+          const altPath = alternativePaths[currentTry] + '?t=' + Date.now();
+          console.log('Trying alternative logo path:', altPath);
+          
+          const retryImage = new Image();
+          retryImage.onload = function() {
+            logoEl.src = altPath;
+            logoEl.style.display = 'block';
+            logoEl.style.width = '150px';
+            logoEl.style.height = '140px';
+            logoEl.style.objectFit = 'contain';
+          };
+          retryImage.src = altPath;
+          currentTry++;
+        }
+      };
+      
+      tryNextPath();
+    };
+    
+    preloadImage.src = logoPath;
+  } else { 
+    logoEl.style.display = 'none'; 
+    console.log('No logo path found in company data');
+  }
+
+  const orderId = orderData && (orderData.id || orderData.order_number) ? (orderData.id || orderData.order_number) : `TS-${Date.now()}`;
+  document.getElementById('invoiceNumber').textContent = `INV-${orderId}`;
+  
+  const orderDate = document.getElementById('orderDate').value;
+  document.getElementById('invoiceDate').textContent = orderDate;
+
+  const customerId = parseInt(document.getElementById('customerIdHidden').value);
+  const customerName = (window._cache.customers || []).find(c => c.id == customerId)?.name || "";
+  document.getElementById('customerName').textContent = customerName;
+
+  // Show walk-in badge on invoice if customer is walk-in
+  const invoiceWalkinBadge = document.getElementById('invoiceWalkinBadge');
+  if (selectedCustomerData && selectedCustomerData.isWalkin) {
+    invoiceWalkinBadge.style.display = 'inline-block';
+  } else {
+    invoiceWalkinBadge.style.display = 'none';
+  }
+
+  const invoiceCustomerAddressSection = document.getElementById('invoiceCustomerAddressSection');
+  const invoiceCustomerAddress = document.getElementById('invoiceCustomerAddress');
+  const invoiceCustomerPhone = document.getElementById('invoiceCustomerPhone');
+  
+  if (selectedCustomerData && (selectedCustomerData.address || selectedCustomerData.phone)) {
+    invoiceCustomerAddress.textContent = selectedCustomerData.address || 'No address';
+    invoiceCustomerPhone.textContent = selectedCustomerData.phone || 'No phone';
+    invoiceCustomerAddressSection.style.display = 'block';
+  } else {
+    const customer = (window._cache.customers || []).find(c => c.id == customerId);
+    if (customer && (customer.address || customer.phone)) {
+      invoiceCustomerAddress.textContent = customer.address || 'No address';
+      invoiceCustomerPhone.textContent = customer.phone || 'No phone';
+      invoiceCustomerAddressSection.style.display = 'block';
+    } else {
+      invoiceCustomerAddressSection.style.display = 'none';
+    }
+  }
+
+  const previousBalanceElement = document.getElementById('customerPreviousBalance');
+  const previousBalanceInline = document.getElementById('previousBalanceInline');
+  
+  if (customerDueBalance !== 0) {
+    if (customerDueBalance > 0) {
+      previousBalanceElement.innerHTML = `<span class="balance-positive">${fmtNoDecimal(customerDueBalance)} (Due)</span>`;
+      previousBalanceInline.innerHTML = `<span class="balance-positive">${fmtNoDecimal(customerDueBalance)} (Due)</span>`;
+    } else {
+      const absBalance = Math.abs(customerDueBalance);
+      previousBalanceElement.innerHTML = `<span class="balance-negative">${fmtNoDecimal(absBalance)} (Credit)</span>`;
+      previousBalanceInline.innerHTML = `<span class="balance-negative">${fmtNoDecimal(absBalance)} (Credit)</span>`;
+    }
+  } else {
+    previousBalanceElement.textContent = '0';
+    previousBalanceInline.textContent = '0';
+  }
+
+  const userId = parseInt(document.getElementById('userIdHidden').value);
+  const salesPerson = (window._cache.users || []).find(u => u.id == userId);
+  const salesPersonName = salesPerson ? salesPerson.full_name : "";
+  document.getElementById('salesPersonName').textContent = salesPersonName;
+
+  const tbody = document.getElementById('invoiceItems'); tbody.innerHTML = '';
+  
+  let totalQty = 0;
+  let productCount = 0;
+  
+  items.forEach((it, index) => {
+    const tr = document.createElement('tr');
+    const productName = (window._cache.products || []).find(p => p.id == it.product_id)?.name || it.product_id;
+    
+    // Keep description as is (already follows the new logic)
+    let description = it.description || '';
+    
+    tr.innerHTML = `<tr>${index+1}</td><td>${productName}</td><td>${description}</td><td>${it.quantity}</td><td>${fmtNoDecimal(it.unit_price)}</td><td>${fmtNoDecimal(it.total_price)}</td>`;
+    tbody.appendChild(tr);
+    
+    totalQty += parseFloat(it.quantity) || 0;
+    productCount++;
+  });
+
+  document.getElementById('totalProductCount').textContent = productCount;
+  document.getElementById('totalQuantity').textContent = fmtNoDecimal(totalQty);
+
+  let subtotal = 0;
+  items.forEach(it => {
+    subtotal += parseFloat(it.total_price) || 0;
+  });
+  
+  const discount = parseFloat(document.getElementById('discount').value) || 0;
+  const orderTotal = Math.max(0, subtotal - discount);
+  const grandTotal = orderTotal + customerDueBalance;
+  const paid = parseFloat(document.getElementById('paidAmount').value) || 0;
+  const due = grandTotal - paid;
+  const status = document.getElementById('status').value;
+
+  document.getElementById('subtotalAmount').textContent = fmtNoDecimal(subtotal);
+  document.getElementById('discountAmount').textContent = fmtNoDecimal(discount);
+  document.getElementById('totalAmount').textContent = fmtNoDecimal(orderTotal);
+  document.getElementById('grandTotalAmount').textContent = fmtNoDecimal(grandTotal);
+
+  document.getElementById('invoicePaid').textContent = fmtNoDecimal(paid);
+  document.getElementById('invoiceRemaining').textContent = fmtNoDecimal(due);
+  document.getElementById('invoiceStatus').textContent = status;
+  document.getElementById('invoiceStatus').className = status === 'paid' ? 'text-success' : 
+                                                   status === 'pending' ? 'text-warning' : 
+                                                   status === 'paid (extra)' ? 'text-info' : '';
+
+  document.getElementById('invoicePaidInline').textContent = fmtNoDecimal(paid);
+  document.getElementById('invoiceRemainingInline').textContent = fmtNoDecimal(due);
+
+  const paymentMethodEl = document.getElementById('invoicePaymentMethod');
+  if(paymentInfo && paymentInfo.method){ 
+    const methodMap = {
+      'cash': 'Cash',
+      'credit_card': 'Credit Card',
+      'debit_card': 'Debit Card',
+      'bank_transfer': 'Bank Transfer',
+      'mobile_wallet': 'Mobile Wallet'
+    };
+    paymentMethodEl.textContent = methodMap[paymentInfo.method] || paymentInfo.method; 
+  } else { 
+    const selectedMethod = document.getElementById('paymentMethod').value;
+    const methodMap = {
+      'cash': 'Cash',
+      'credit_card': 'Credit Card',
+      'debit_card': 'Debit Card',
+      'bank_transfer': 'Bank Transfer',
+      'mobile_wallet': 'Mobile Wallet'
+    };
+    paymentMethodEl.textContent = methodMap[selectedMethod] || selectedMethod;
+  }
+
+  const paidRemainingBlock = document.getElementById('paidRemainingStatusBlock');
+  paidRemainingBlock.style.display = 'block';
+
+  thankYouMessageText.textContent = thankYouMessage;
+
+  document.getElementById('invoiceSection').classList.add('thermal-invoice');
+  
+  document.getElementById('salesOrderSection').style.display = 'none';
+  document.getElementById('invoiceSection').style.display = 'block';
+  const printBtn = document.getElementById('printBtn'); if(printBtn) printBtn.focus();
+}
+
+// --- Print & Cancel handlers ---
+document.getElementById('printBtn').addEventListener('click', () => { 
+  document.getElementById('invoiceSection').style.display = 'block';
+  document.getElementById('salesOrderSection').style.display = 'none';
+  
+  thankYouEditorContainer.style.display = 'none';
+  
+  const logoEl = document.getElementById('companyLogo');
+  const logoWrap = document.getElementById('companyLogoWrap');
+  
+  if (logoEl && logoEl.style.display !== 'none') {
+    logoWrap.style.width = '60px';
+    logoWrap.style.height = '60px';
+    logoWrap.style.minWidth = '60px';
+    logoWrap.style.minHeight = '60px';
+    logoEl.style.width = '60px';
+    logoEl.style.height = '60px';
+    logoEl.style.objectFit = 'contain';
+  }
+  
+  document.getElementById('invoiceSection').classList.add('thermal-invoice');
+  
+  setTimeout(() => {
+    window.print();
+    setTimeout(() => {
+      document.getElementById('invoiceSection').classList.remove('thermal-invoice');
+      document.getElementById('invoiceSection').classList.remove('invoice-clean-layout');
+    }, 100);
+  }, 500);
+});
+
+document.getElementById('cancelInvoiceBtn').addEventListener('click', () => { 
+  document.getElementById('invoiceSection').style.display = 'none'; 
+  document.getElementById('invoiceSection').classList.remove('thermal-invoice');
+  document.getElementById('invoiceSection').classList.remove('invoice-clean-layout');
+  document.getElementById('salesOrderSection').style.display = 'block'; 
+  window.scrollTo({ top: 0, behavior: 'smooth' }); 
+});
+
+// --- Event wiring ---
+document.getElementById('addItemBtn').addEventListener('click', () => addItemRow(true));
+document.getElementById('discount').addEventListener('input', updateTotals);
+document.getElementById('paidAmount').addEventListener('input', updateTotals);
+
+// Last Price Toggle Button Event
+document.getElementById('lastPriceToggleBtn').addEventListener('click', toggleLastPrice);
+
+// Date input validation
+document.getElementById('orderDate').addEventListener('blur', function() {
+  validateDate(this);
+});
+
+document.getElementById('orderDate').addEventListener('input', function() {
+  this.setCustomValidity('');
+});
+
+document.getElementById('salesOrderForm').addEventListener('submit', e => { e.preventDefault(); saveOrder(false); });
+document.getElementById('generateInvoice').addEventListener('click', () => saveOrder(true));
+
+// --- Refresh button ---
+document.getElementById('btn-refresh').onclick = () => location.reload();
+
+// F2 Key functionality - Reset form for new invoice
+function resetFormForNewInvoice() {
+  document.getElementById('orderDate').value = '';
+  document.getElementById('customerSearch').value = '';
+  document.getElementById('customerIdHidden').value = '';
+  document.getElementById('userSearch').value = '';
+  document.getElementById('userIdHidden').value = '';
+  document.getElementById('discount').value = '0';
+  document.getElementById('paidAmount').value = '0';
+  document.getElementById('paymentMethod').value = 'cash';
+  
+  customerInfoDisplay.style.display = 'none';
+  customerBalanceDisplay.style.display = 'none';
+  walkinIndicator.style.display = 'none';
+  calculationSummary.style.display = 'none';
+  selectedCustomerData = null;
+  customerDueBalance = 0;
+  
+  const tbody = document.querySelector('#itemsTable tbody');
+  tbody.innerHTML = '';
+  
+  selectedProductIds.clear();
+  
+  const toggleBtn = document.getElementById('lastPriceToggleBtn');
+  toggleBtn.innerHTML = '<i class="bi bi-toggle-off"></i><span class="toggle-text">Last Price: OFF</span>';
+  toggleBtn.classList.remove('active');
+  lastPriceEnabled = false;
+  
+  originalPrices.clear();
+  
+  thankYouMessage = "آپ کا اعتماد ہماری پہچان ہے";
+  thankYouMessageText.textContent = thankYouMessage;
+  thankYouMessageEditor.value = thankYouMessage;
+  
+  const today = new Date();
+  const day = String(today.getDate()).padStart(2, '0');
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const year = today.getFullYear();
+  document.getElementById('orderDate').value = `${day}-${month}-${year}`;
+  
+  document.getElementById('orderTotal').textContent = '0';
+  document.getElementById('remaining').value = '0';
+  document.getElementById('status').value = 'pending';
+  
+  subtotalDisplay.textContent = '0';
+  discountDisplay.textContent = '0';
+  previousBalanceDisplay.textContent = '0';
+  grandTotalDisplay.textContent = '0';
+  paidDisplay.textContent = '0';
+  dueDisplay.textContent = '0';
+  
+  document.getElementById('invoiceSection').style.display = 'none';
+  document.getElementById('salesOrderSection').style.display = 'block';
+  
+  addItemRow(false);
+  
+  setTimeout(() => {
+    document.getElementById('customerSearch').focus();
+    document.getElementById('customerSearch').select();
+    showAlert('Form reset for new invoice. Customer field is focused.', 'info');
+  }, 100);
+}
+
+// --- Initializer ---
+(async function init(){
+  const today = new Date();
+  const day = String(today.getDate()).padStart(2, '0');
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const year = today.getFullYear();
+  document.getElementById('orderDate').value = `${day}-${month}-${year}`;
+  
+  const storedNote = localStorage.getItem('invoice_note_default'); if(!storedNote) localStorage.setItem('invoice_note_default', 'آپ کا اعتماد ہماری پہچان ہے');
+  
+  await Promise.all([
+    loadCustomersCache(),
+    loadUsersCache()
+  ]);
+  
+  try{ 
+    await cachedFetchJSON(`${API_BASE}company/`, 'company'); 
+    console.log('Company data loaded:', window._cache.company);
+  } catch(e){ 
+    console.warn('company fetch failed', e); 
+    window._cache.company = {};
+  }
+  try{ await cachedFetchJSON(`${API_BASE}units/`, 'units'); } catch(e){ /* ignore */ }
+  try{ await cachedFetchJSON(`${API_BASE}products/`, 'products'); } catch(e){ /* ignore */ }
+  
+  try {
+    const healthCheck = await fetch(`${API_BASE}customer-price-history/health`);
+    if (healthCheck.ok) {
+      console.log('✅ Customer Price History feature is available');
+    }
+  } catch (error) {
+    console.warn('Customer Price History feature not available:', error);
+  }
+  
+  selectedProductIds.clear();
+  addItemRow(true);
+  
+  document.body.addEventListener('input', (e) => {
+    if (e.target && (e.target.matches('.qty') || e.target.matches('.sellingPrice') || 
+        e.target.matches('#discount') || 
+        e.target.matches('#paidAmount'))) {
+      updateTotals();
+    }
+  });
+  
+  setTimeout(() => {
+    document.getElementById('customerSearch').focus();
+    document.getElementById('customerSearch').select();
+  }, 500);
+  
+  // Add keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'n') {
+      e.preventDefault();
+      document.getElementById('addItemBtn').click();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+      e.preventDefault();
+      document.querySelector('#salesOrderForm button[type="submit"]').click();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
+      e.preventDefault();
+      document.getElementById('generateInvoice').click();
+    }
+    if (e.key === 'F1') {
+      e.preventDefault();
+      const paymentMethodField = document.getElementById('paymentMethod');
+      if (paymentMethodField) {
+        paymentMethodField.focus();
+        console.log('F1 pressed: Focus moved to payment method');
+      }
+    }
+    if (e.key === 'F2') {
+      e.preventDefault();
+      const helper = document.getElementById('f2Helper');
+      helper.style.display = 'block';
+      setTimeout(() => {
+        helper.style.display = 'none';
+      }, 2000);
+      
+      resetFormForNewInvoice();
+    }
+    if (e.key === 'F3') {
+      e.preventDefault();
+      const helper = document.getElementById('f3Helper');
+      helper.style.display = 'block';
+      setTimeout(() => {
+        helper.style.display = 'none';
+      }, 2000);
+      
+      document.getElementById('generateInvoice').click();
+    }
+    if (e.key === 'F5') {
+      e.preventDefault();
+      
+      const f5Helper = document.getElementById('f5Helper');
+      f5Helper.style.display = 'block';
+      setTimeout(() => {
+        f5Helper.style.display = 'none';
+      }, 1500);
+      
+      const customerId = parseInt(document.getElementById('customerIdHidden').value);
+      const userId = parseInt(document.getElementById('userIdHidden').value);
+      
+      if (!customerId || !userId) {
+        showAlert('Please select customer and sales person before generating invoice', 'warning');
+        return;
+      }
+      
+      const rows = document.querySelectorAll('#itemsTable tbody tr');
+      if (rows.length === 0) {
+        showAlert('Please add at least one product before generating invoice', 'warning');
+        return;
+      }
+      
+      saveOrder(true);
+    }
+    if (e.key === 'Escape') {
+      const visibleSuggestions = document.querySelectorAll('.search-suggestions[style*="display: block"]');
+      visibleSuggestions.forEach(box => {
+        box.style.display = 'none';
+      });
+    }
+  });
+  
+  customerIdHidden.addEventListener('change', async function() {
+    const customerId = parseInt(this.value);
+    if (customerId) {
+      console.log(`Customer changed to ID: ${customerId}`);
+      if (lastPriceEnabled) {
+        await applyLastPricesToAllRows();
+      }
+    }
+  });
+  
+  try {
+    const testResponse = await fetch(`${API_BASE}customer-price-history/test-db`);
+    if (testResponse.ok) {
+      const testData = await testResponse.json();
+      console.log('Customer Price History API test:', testData);
+    }
+  } catch (error) {
+    console.warn('Customer Price History API test failed:', error);
+  }
+  
+  window.addEventListener('afterprint', function() {
+    console.log('Print dialog closed - going back to form');
+    document.getElementById('invoiceSection').style.display = 'none';
+    document.getElementById('salesOrderSection').style.display = 'block';
+    document.getElementById('invoiceSection').classList.remove('thermal-invoice');
+    document.getElementById('invoiceSection').classList.remove('invoice-clean-layout');
+    
+    setTimeout(resetFormForNewInvoice, 100);
+  });
+  
+  // Setup table keyboard navigation
+  setupTableKeyboardNavigation();
+})();
+</script>
+</body>
+</html>

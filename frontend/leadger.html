@@ -1,0 +1,1699 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>POS — Ledger Management</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
+
+<style>
+body { background:#f5f6fa; font-family:"Segoe UI",sans-serif; overflow-x:hidden; margin:0; }
+
+#sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 100vh;
+  background: #0d6efd;
+  color: #fff;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(0);
+  transition: transform .35s ease;
+  overflow: hidden;
+}
+
+#sidebar .sidebar-header {
+  padding: 1rem;
+  font-weight: bold;
+  text-align: center;
+  border-bottom: 1px solid rgba(255,255,255,.2);
+  flex-shrink: 0;
+}
+
+#sidebar .nav-wrapper {
+  flex: 1;
+  overflow-y: auto;
+  padding: .5rem 0;
+}
+
+#sidebar .nav-link {
+  color: #fff;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  font-size: .95rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+#sidebar .nav-link:hover,
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.2);
+}
+
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.3);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  font-weight: 600;
+  position: relative;
+}
+
+#sidebar .nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 60%;
+  background: white;
+  border-radius: 0 2px 2px 0;
+}
+
+#sidebar .nav-link:hover {
+  background: rgba(255,255,255,.2);
+  transform: translateX(3px);
+  transition: all 0.2s ease;
+}
+
+@media (max-width: 992px) {
+  #sidebar {
+    transform: translateX(0);
+  }
+  #sidebar.show {
+    transform: translateX(-100%);
+  }
+}
+
+#sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.35);
+  z-index: 1040;
+}
+
+#sidebar.show ~ #sidebar-overlay {
+  display: block;
+}
+
+#main-content {
+  margin-left: 240px;
+  transition: margin-left .35s ease;
+}
+
+@media (max-width: 992px) {
+  #main-content {
+    margin-left: 0;
+  }
+}
+
+.navbar { background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.1); position:sticky; top:0; z-index:1030; flex-wrap:wrap; }
+#navbar-actions { display:flex; align-items:center; gap:8px; margin-left:auto; }
+#sidebarToggle { display:none; }
+@media(max-width:992px){ #sidebarToggle { display:inline-flex !important; order:1; } }
+
+.card { border:none; border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,.08); }
+.table thead th { background:#dbe9ff; font-weight:900; font-family:"Segoe UI",sans-serif; font-size:0.9rem; color:#0d3a66; }
+.alert { border-radius:8px; font-size:0.875rem; }
+
+.search-input { width:200px; font-size:0.875rem; }
+
+.customer-search-container, .supplier-search-container {
+    position: relative;
+    width: 100%;
+}
+
+.search-results-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: white;
+    border: 1px solid #dee2e6;
+    border-radius: 0.375rem;
+    max-height: 300px;
+    overflow-y: auto;
+    z-index: 1050;
+    box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+    display: none;
+}
+
+.search-results-dropdown.show {
+    display: block;
+}
+
+.search-result-item {
+    padding: 10px 15px;
+    border-bottom: 1px solid #f1f1f1;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.search-result-item:hover {
+    background-color: #f8f9fa;
+}
+
+.search-result-item.selected {
+    background-color: #e7f3ff !important;
+    border-left: 3px solid #0d6efd !important;
+    transform: translateX(3px);
+}
+
+.search-result-item:last-child {
+    border-bottom: none;
+}
+
+.search-result-name {
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 2px;
+}
+
+.search-result-contact {
+    font-size: 0.85rem;
+    color: #6c757d;
+}
+
+.search-result-address {
+    font-size: 0.8rem;
+    color: #6c757d;
+    margin-top: 2px;
+    font-style: italic;
+}
+
+.search-result-balance {
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.balance-positive { color: #198754; }
+.balance-negative { color: #dc3545; }
+.balance-zero { color: #6c757d; }
+
+.rows-per-page { width:80px; font-size:0.875rem; }
+.btn-refresh { font-size:0.875rem; padding:.25rem .5rem; }
+
+.nav-tabs { border-bottom: 2px solid #dee2e6; margin-bottom: 20px; }
+.nav-tabs .nav-link { 
+  color:#495057; 
+  border: none; 
+  padding: 12px 24px; 
+  font-weight: 500;
+  border-radius: 8px 8px 0 0;
+  margin-right: 5px;
+}
+.nav-tabs .nav-link:hover { 
+  border-color: transparent;
+  background-color: #f8f9fa;
+}
+.nav-tabs .nav-link.active { 
+  color:#0d6efd; 
+  background-color: white;
+  border: 2px solid #dee2e6;
+  border-bottom-color: white;
+  font-weight:600; 
+}
+
+.summary-card { border-left:4px solid #0d6efd; }
+.summary-card-danger { border-left:4px solid #dc3545; }
+.summary-card-success { border-left:4px solid #198754; }
+.summary-card-warning { border-left:4px solid #ffc107; }
+
+.selected-info-card {
+  background: linear-gradient(135deg, #e3f2fd, #bbdefb);
+  border: 1px solid #90caf9;
+  border-radius: 10px;
+  padding: 15px;
+  margin-bottom: 20px;
+}
+
+.selected-supplier-info-card {
+  background: linear-gradient(135deg, #e8f5e9, #c8e6c9);
+  border: 1px solid #81c784;
+  border-radius: 10px;
+  padding: 15px;
+  margin-bottom: 20px;
+}
+
+.sales-report-card {
+  background: linear-gradient(135deg, #fff3e0, #ffe0b2);
+  border: 1px solid #ffb74d;
+  border-radius: 10px;
+  padding: 15px;
+  margin-bottom: 20px;
+}
+
+.purchase-report-card {
+  background: linear-gradient(135deg, #e3f2fd, #bbdefb);
+  border: 1px solid #90caf9;
+  border-radius: 10px;
+  padding: 15px;
+  margin-bottom: 20px;
+}
+
+.payment-progress { height: 10px; border-radius: 5px; margin: 5px 0; }
+
+.pagination { justify-content:flex-end; margin-top:0; }
+.pagination .page-item.active .page-link { background-color:#0d6efd; border-color:#0d6efd; color:#fff; }
+.pagination .page-link { color:#0d6efd; }
+
+.modal-content { border-radius:10px; }
+.modal-header { background:#f8f9fa; border-bottom:1px solid #dee2e6; }
+
+.receipt-item { padding: 8px 0; border-bottom: 1px dashed #dee2e6; }
+.receipt-total { padding: 12px 0; border-top: 2px solid #333; font-weight: bold; }
+
+.payment-history-modal { max-height: 400px; overflow-y: auto; }
+
+.btn-record-payment {
+  background: linear-gradient(135deg, #28a745, #20c997);
+  border: none;
+  color: white;
+  font-weight: 600;
+  padding: 12px 24px;
+  transition: all 0.3s;
+}
+
+.btn-record-payment:hover {
+  background: linear-gradient(135deg, #218838, #1ea085);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.btn-record-supplier-payment {
+  background: linear-gradient(135deg, #17a2b8, #138496);
+  border: none;
+  color: white;
+  font-weight: 600;
+  padding: 12px 24px;
+  transition: all 0.3s;
+}
+
+.btn-record-supplier-payment:hover {
+  background: linear-gradient(135deg, #138496, #117a8b);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.badge-cash { background-color: #28a745; }
+.badge-credit-card { background-color: #007bff; }
+.badge-debit-card { background-color: #6f42c1; }
+.badge-bank-transfer { background-color: #17a2b8; }
+.badge-mobile-wallet { background-color: #fd7e14; }
+.badge-cheque { background-color: #6c757d; }
+.badge-credit { background-color: #dc3545; }
+.badge-other { background-color: #6f42c1; }
+
+.table-controls-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+.table-controls-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.export-buttons {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.tab-content { padding-top: 20px; }
+
+.success-toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: linear-gradient(135deg, #28a745, #20c997);
+  color: white;
+  padding: 15px 25px;
+  border-radius: 50px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 500;
+  animation: slideInRight 0.3s ease, fadeOut 0.3s ease 2.7s forwards;
+  pointer-events: none;
+}
+
+.success-toast i {
+  font-size: 1.5rem;
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeOut {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+</style>
+</head>
+<body>
+
+<div id="sidebar"></div>
+<div id="sidebar-overlay"></div>
+
+<div id="main-content">
+  <nav class="navbar px-3 d-flex align-items-center">
+    <span class="navbar-brand fw-bold">Ledger Management System</span>
+    <div id="navbar-actions">
+      <button class="btn btn-outline-primary" id="btn-refresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+      <button id="sidebarToggle" class="btn btn-outline-primary"><i class="bi bi-list"></i></button>
+    </div>
+  </nav>
+
+  <main class="container py-4">
+    <div id="alert-placeholder"></div>
+
+    <ul class="nav nav-tabs" id="ledgerTabs" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="customer-tab" data-bs-toggle="tab" data-bs-target="#customer-tab-pane" type="button" role="tab">
+          <i class="bi bi-people-fill me-2"></i> Customer Ledger
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="supplier-tab" data-bs-toggle="tab" data-bs-target="#supplier-tab-pane" type="button" role="tab">
+          <i class="bi bi-truck me-2"></i> Supplier Ledger
+        </button>
+      </li>
+    </ul>
+
+    <div class="tab-content" id="ledgerTabContent">
+      
+      <!-- Customer Ledger Tab -->
+      <div class="tab-pane fade show active" id="customer-tab-pane" role="tabpanel" tabindex="0">
+        
+        <div class="card mb-4">
+          <div class="card-body">
+            <h5 class="card-title mb-3">Select Customer</h5>
+            <div class="row">
+              <div class="col-md-8">
+                <div class="customer-search-container">
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input type="text" id="customerSearchInput" class="form-control" 
+                           placeholder="Search customer by name, phone, email or address...">
+                    <button class="btn btn-outline-secondary" type="button" id="btnClearCustomerSearch">
+                      <i class="bi bi-x"></i>
+                    </button>
+                  </div>
+                  <div id="customerSearchResults" class="search-results-dropdown"></div>
+                </div>
+                <select id="customerSelect" class="form-select d-none">
+                  <option value="">-- Select Customer --</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <div class="action-buttons">
+                  <button id="btn-customer-summary" class="btn btn-outline-info">
+                    <i class="bi bi-graph-up me-1"></i> Sales Report
+                  </button>
+                  <button id="btn-customer-ledger" class="btn btn-outline-primary">
+                    <i class="bi bi-journal-text me-1"></i> Full Ledger
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="selectedCustomerInfo" class="selected-info-card d-none">
+          <div class="row align-items-center">
+            <div class="col-md-6">
+              <h5 id="selectedCustomerName" class="mb-1">Customer Name</h5>
+              <p class="mb-1" id="selectedCustomerContact">Contact: N/A</p>
+              <p class="mb-0" id="selectedCustomerAddress">Address: N/A</p>
+            </div>
+            <div class="col-md-6 text-end">
+              <h3 id="selectedCustomerBalance" class="mb-0">PKR 0.00</h3>
+              <span id="selectedCustomerBalanceStatus" class="badge bg-success">Paid</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="salesReportSection" class="sales-report-card d-none">
+          <div class="row mb-4">
+            <div class="col-md-12">
+              <h4 class="mb-3"><i class="bi bi-receipt me-2"></i>Sales & Payment Report</h4>
+            </div>
+          </div>
+          <div class="row mb-4">
+            <div class="col-md-3"><div class="card summary-card"><div class="card-body"><h6 class="card-subtitle mb-2 text-muted">Total Sales</h6><h3 class="card-title" id="totalSalesAmount">PKR 0.00</h3></div></div></div>
+            <div class="col-md-3"><div class="card summary-card-success"><div class="card-body"><h6 class="card-subtitle mb-2 text-muted">Total Paid</h6><h3 class="card-title" id="totalPaidAmount">PKR 0.00</h3></div></div></div>
+            <div class="col-md-3"><div class="card summary-card-danger"><div class="card-body"><h6 class="card-subtitle mb-2 text-muted">Balance Due</h6><h3 class="card-title" id="balanceDueAmount">PKR 0.00</h3></div></div></div>
+            <div class="col-md-3"><div class="card summary-card-warning"><div class="card-body"><h6 class="card-subtitle mb-2 text-muted">Pending Invoices</h6><h3 class="card-title" id="pendingInvoicesCount">0</h3></div></div></div>
+          </div>
+          <div class="row"><div class="col-md-12"><div class="progress payment-progress"><div id="paymentProgressBar" class="progress-bar bg-success" role="progressbar" style="width: 100%"></div></div><div class="d-flex justify-content-between mt-2"><small>Paid: <span id="paidPercentage">100%</span></small><small>Due: <span id="duePercentage">0%</span></small></div></div></div>
+        </div>
+
+        <div id="recordPaymentSection" class="d-none">
+          <div class="card mb-4">
+            <div class="card-body">
+              <h5 class="card-title mb-4">Record Customer Payment</h5>
+              <form id="recordPaymentForm">
+                <div class="row g-3">
+                  <div class="col-md-3"><label class="form-label">Payment Date *</label><input type="date" id="recordPaymentDate" class="form-control" required></div>
+                  <div class="col-md-3"><label class="form-label">Payment Method *</label><select id="recordPaymentMethod" class="form-select" required><option value="cash" selected>Cash</option><option value="credit_card">Credit Card</option><option value="debit_card">Debit Card</option><option value="bank_transfer">Bank Transfer</option><option value="mobile_wallet">Mobile Wallet</option></select></div>
+                  <div class="col-md-3"><label class="form-label">Amount (PKR) *</label><input type="number" id="recordPaymentAmount" class="form-control" step="0.01" min="0.01" required><small class="text-muted">Balance Due: <span id="recordBalanceDue">Rs 0.00</span></small></div>
+                  <div class="col-md-3"><label class="form-label">Reference Number</label><input type="text" id="recordPaymentRef" class="form-control" placeholder="Optional"></div>
+                  <div class="col-md-12"><label class="form-label">Description</label><textarea id="recordPaymentDesc" class="form-control" rows="2" placeholder="Payment description"></textarea></div>
+                  <div class="col-md-12 mt-2"><div class="d-flex justify-content-between align-items-center"><button type="button" id="btn-view-payment-history" class="btn btn-outline-secondary"><i class="bi bi-clock-history me-1"></i> Payment History</button><button type="submit" class="btn btn-record-payment btn-lg"><i class="bi bi-check-circle me-1"></i> Record Payment</button></div></div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div id="ledgerHistorySection" class="d-none">
+          <div class="card"><div class="card-body"><div class="table-controls-row"><div class="table-controls-left"><h5 class="card-title mb-0">Customer Ledger History</h5></div><div class="export-buttons"><input type="text" id="ledgerSearchInput" class="form-control form-control-sm search-input" placeholder="Search..."><select id="ledgerRowsPerPage" class="form-select form-control-sm rows-per-page"><option value="5">5</option><option value="10" selected>10</option><option value="25">25</option><option value="50">50</option></select><button id="btnExportExcel" class="btn btn-success btn-sm"><i class="bi bi-file-excel me-1"></i> Export Excel</button></div></div><div class="table-responsive"><table class="table table-hover align-middle" id="ledgerHistoryTable"><thead><tr><th>#</th><th>Date</th><th>Transaction Type</th><th>Invoice/Order #</th><th>Payment Method</th><th>Description</th><th>Amount</th><th>Running Balance</th><th>Status</th></tr></thead><tbody id="ledgerHistoryTbody"></tbody></table></div><div class="d-flex justify-content-between align-items-center mt-3"><div><p class="mb-0"><strong>Total Transactions:</strong> <span id="totalTransactions">0</span> | <strong>Total Amount:</strong> <span id="totalAmount">Rs 0.00</span></p></div><nav><ul class="pagination" id="ledgerPagination"></ul></nav></div></div></div>
+        </div>
+      </div>
+
+      <!-- Supplier Ledger Tab -->
+      <div class="tab-pane fade" id="supplier-tab-pane" role="tabpanel" tabindex="0">
+        
+        <div class="card mb-4">
+          <div class="card-body">
+            <h5 class="card-title mb-3">Select Supplier</h5>
+            <div class="row">
+              <div class="col-md-8">
+                <div class="supplier-search-container">
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input type="text" id="supplierSearchInput" class="form-control" 
+                           placeholder="Search supplier by name, contact person, phone or address...">
+                    <button class="btn btn-outline-secondary" type="button" id="btnClearSupplierSearch">
+                      <i class="bi bi-x"></i>
+                    </button>
+                  </div>
+                  <div id="supplierSearchResults" class="search-results-dropdown"></div>
+                </div>
+                <select id="supplierSelect" class="form-select d-none">
+                  <option value="">-- Select Supplier --</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <div class="action-buttons">
+                  <button id="btn-supplier-summary" class="btn btn-outline-info">
+                    <i class="bi bi-graph-up me-1"></i> Purchase Report
+                  </button>
+                  <button id="btn-supplier-ledger" class="btn btn-outline-primary">
+                    <i class="bi bi-journal-text me-1"></i> Full Ledger
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="selectedSupplierInfo" class="selected-supplier-info-card d-none">
+          <div class="row align-items-center">
+            <div class="col-md-6">
+              <h5 id="selectedSupplierName" class="mb-1">Supplier Name</h5>
+              <p class="mb-1" id="selectedSupplierContact">Contact: N/A</p>
+              <p class="mb-0" id="selectedSupplierAddress">Address: N/A</p>
+            </div>
+            <div class="col-md-6 text-end">
+              <h3 id="selectedSupplierBalance" class="mb-0">PKR 0.00</h3>
+              <span id="selectedSupplierBalanceStatus" class="badge bg-success">Paid</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="purchaseReportSection" class="purchase-report-card d-none">
+          <div class="row mb-4">
+            <div class="col-md-12">
+              <h4 class="mb-3"><i class="bi bi-cart-check me-2"></i>Purchase & Payment Report</h4>
+            </div>
+          </div>
+          <div class="row mb-4">
+            <div class="col-md-3"><div class="card summary-card"><div class="card-body"><h6 class="card-subtitle mb-2 text-muted">Total Purchases</h6><h3 class="card-title" id="totalPurchasesAmount">PKR 0.00</h3></div></div></div>
+            <div class="col-md-3"><div class="card summary-card-success"><div class="card-body"><h6 class="card-subtitle mb-2 text-muted">Total Paid</h6><h3 class="card-title" id="totalSupplierPaidAmount">PKR 0.00</h3></div></div></div>
+            <div class="col-md-3"><div class="card summary-card-danger"><div class="card-body"><h6 class="card-subtitle mb-2 text-muted">Balance Due</h6><h3 class="card-title" id="supplierBalanceDueAmount">PKR 0.00</h3></div></div></div>
+            <div class="col-md-3"><div class="card summary-card-warning"><div class="card-body"><h6 class="card-subtitle mb-2 text-muted">Pending Orders</h6><h3 class="card-title" id="pendingOrdersCount">0</h3></div></div></div>
+          </div>
+          <div class="row"><div class="col-md-12"><div class="progress payment-progress"><div id="supplierPaymentProgressBar" class="progress-bar bg-success" role="progressbar" style="width: 100%"></div></div><div class="d-flex justify-content-between mt-2"><small>Paid: <span id="supplierPaidPercentage">100%</span></small><small>Due: <span id="supplierDuePercentage">0%</span></small></div></div></div>
+        </div>
+
+        <div id="recordSupplierPaymentSection" class="d-none">
+          <div class="card mb-4">
+            <div class="card-body">
+              <h5 class="card-title mb-4">Record Supplier Payment</h5>
+              <form id="recordSupplierPaymentForm">
+                <div class="row g-3">
+                  <div class="col-md-3"><label class="form-label">Payment Date *</label><input type="date" id="recordSupplierPaymentDate" class="form-control" required></div>
+                  <div class="col-md-3"><label class="form-label">Payment Mode *</label><select id="recordSupplierPaymentMode" class="form-select" required><option value="cash" selected>Cash</option><option value="credit">Credit</option><option value="debit_card">Debit Card</option><option value="bank_transfer">Bank Transfer</option><option value="cheque">Cheque</option><option value="other">Other</option></select></div>
+                  <div class="col-md-3"><label class="form-label">Amount (PKR) *</label><input type="number" id="recordSupplierPaymentAmount" class="form-control" step="0.01" min="0.01" required><small class="text-muted">Balance Due: <span id="recordSupplierBalanceDue">Rs 0.00</span></small></div>
+                  <div class="col-md-3"><label class="form-label">Reference Number</label><input type="text" id="recordSupplierPaymentRef" class="form-control" placeholder="Optional"></div>
+                  <div class="col-md-12"><label class="form-label">Description</label><textarea id="recordSupplierPaymentDesc" class="form-control" rows="2" placeholder="Payment description"></textarea></div>
+                  <div class="col-md-12 mt-2"><div class="d-flex justify-content-between align-items-center"><button type="button" id="btn-view-supplier-payment-history" class="btn btn-outline-secondary"><i class="bi bi-clock-history me-1"></i> Payment History</button><button type="submit" class="btn btn-record-supplier-payment btn-lg"><i class="bi bi-check-circle me-1"></i> Record Payment</button></div></div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div id="supplierLedgerHistorySection" class="d-none">
+          <div class="card"><div class="card-body"><div class="table-controls-row"><div class="table-controls-left"><h5 class="card-title mb-0">Supplier Ledger History</h5></div><div class="export-buttons"><input type="text" id="supplierLedgerSearchInput" class="form-control form-control-sm search-input" placeholder="Search..."><select id="supplierLedgerRowsPerPage" class="form-select form-control-sm rows-per-page"><option value="5">5</option><option value="10" selected>10</option><option value="25">25</option><option value="50">50</option></select><button id="btnSupplierExportExcel" class="btn btn-success btn-sm"><i class="bi bi-file-excel me-1"></i> Export Excel</button></div></div><div class="table-responsive"><table class="table table-hover align-middle" id="supplierLedgerHistoryTable"><thead><tr><th>#</th><th>Date</th><th>Transaction Type</th><th>Order #</th><th>Payment Mode</th><th>Description</th><th>Amount</th><th>Running Balance</th><th>Status</th></tr></thead><tbody id="supplierLedgerHistoryTbody"></tbody></table></div><div class="d-flex justify-content-between align-items-center mt-3"><div><p class="mb-0"><strong>Total Transactions:</strong> <span id="supplierTotalTransactions">0</span> | <strong>Total Amount:</strong> <span id="supplierTotalAmount">Rs 0.00</span></p></div><nav><ul class="pagination" id="supplierLedgerPagination"></ul></nav></div></div></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modals -->
+<div class="modal fade" id="receiptModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">Payment Receipt</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div id="receiptContent"></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer me-1"></i> Print</button></div></div></div></div>
+<div class="modal fade" id="supplierReceiptModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">Supplier Payment Receipt</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div id="supplierReceiptContent"></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer me-1"></i> Print</button></div></div></div></div>
+<div class="modal fade" id="paymentHistoryModal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">Payment History</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body payment-history-modal"><div id="paymentHistoryContent"></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button></div></div></div></div>
+<div class="modal fade" id="supplierPaymentHistoryModal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">Supplier Payment History</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body payment-history-modal"><div id="supplierPaymentHistoryContent"></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button></div></div></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="assests/config.js"></script>
+<script>
+
+const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+if (!permissions.includes("ledger_view")) {
+    window.location.href = "unauthorized.html";
+}
+
+fetch('sidebar.html')
+    .then(response => response.text())
+    .then(data => {
+        document.getElementById('sidebar').innerHTML = data;
+        const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+        document.querySelectorAll("#sidebar [data-permission]").forEach(item => {
+            const requiredPermission = item.getAttribute("data-permission");
+            if (!permissions.includes(requiredPermission)) {
+                item.style.display = "none";
+            }
+        });
+    })
+    .catch(error => console.error('Sidebar load error:', error));
+
+function setActiveSidebarLink() {
+  const currentPage = window.location.pathname.split('/').pop();
+  const navLinks = document.querySelectorAll('#sidebar .nav-link');
+  navLinks.forEach(link => {
+    const linkHref = link.getAttribute('href');
+    if (linkHref === currentPage) {
+      link.classList.add('active');
+    } else {
+      link.classList.remove('active');
+    }
+  });
+}
+
+fetch('sidebar.html')
+  .then(response => response.text())
+  .then(data => {
+    document.getElementById('sidebar').innerHTML = data;
+    setTimeout(setActiveSidebarLink, 100);
+  })
+  .catch(error => { console.error('Sidebar load error:', error); });
+
+const sidebar = document.getElementById("sidebar");
+const sidebarToggle = document.getElementById("sidebarToggle");
+const sidebarOverlay = document.getElementById("sidebar-overlay");
+const alertPlaceholder = document.getElementById("alert-placeholder");
+
+const receiptModal = new bootstrap.Modal(document.getElementById("receiptModal"));
+const supplierReceiptModal = new bootstrap.Modal(document.getElementById("supplierReceiptModal"));
+const paymentHistoryModal = new bootstrap.Modal(document.getElementById("paymentHistoryModal"));
+const supplierPaymentHistoryModal = new bootstrap.Modal(document.getElementById("supplierPaymentHistoryModal"));
+
+let customers = [];
+let selectedCustomerId = null;
+let salesOrders = [];
+let salesPayments = [];
+let currentBalanceDue = 0.00;
+let ledgerHistory = [];
+
+let suppliers = [];
+let selectedSupplierId = null;
+let purchaseOrders = [];
+let purchasePayments = [];
+let currentSupplierBalanceDue = 0.00;
+let supplierLedgerHistory = [];
+
+let ledgerCurrentPage = 1;
+let ledgerRowsPerPage = 10;
+let supplierLedgerCurrentPage = 1;
+let supplierLedgerRowsPerPage = 10;
+
+let customerSearchTimeout = null;
+let supplierSearchTimeout = null;
+
+let isProcessingCustomerPayment = false;
+let isProcessingSupplierPayment = false;
+
+// Variables for keyboard navigation
+let currentCustomerSelectedIndex = -1;
+let currentSupplierSelectedIndex = -1;
+let currentCustomerSearchResults = [];
+let currentSupplierSearchResults = [];
+
+sidebarToggle.onclick = () => sidebar.classList.toggle("show");
+sidebarOverlay.onclick = () => sidebar.classList.remove("show");
+
+function showSuccessToast(message) {
+  const toast = document.createElement('div');
+  toast.className = 'success-toast';
+  toast.innerHTML = `<i class="bi bi-check-circle-fill"></i><span>${message}</span>`;
+  document.body.appendChild(toast);
+  setTimeout(() => {
+    if (toast && toast.remove) toast.remove();
+  }, 3000);
+}
+
+function showAlert(msg, type = "success", time = 3000) {
+  const el = document.createElement("div");
+  el.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show">${msg}<button class="btn-close" data-bs-dismiss="alert"></button></div>`;
+  alertPlaceholder.append(el);
+  if (time) setTimeout(() => el.remove(), time);
+}
+
+function formatCurrency(amount) {
+  if (amount === null || amount === undefined) return 'Rs 0.00';
+  return new Intl.NumberFormat('en-PK', { style: 'currency', currency: 'PKR', minimumFractionDigits: 2 }).format(amount);
+}
+
+function formatDate(dateString) {
+  if (!dateString) return 'N/A';
+  const date = new Date(dateString);
+  return date.toLocaleDateString('en-PK');
+}
+
+function formatDateTime(dateString) {
+  if (!dateString) return null;
+  const date = new Date(dateString);
+  return date.toISOString();
+}
+
+function getPaymentMethodBadge(method) {
+  switch(method) {
+    case 'cash': return 'badge-cash';
+    case 'credit_card': return 'badge-credit-card';
+    case 'debit_card': return 'badge-debit-card';
+    case 'bank_transfer': return 'badge-bank-transfer';
+    case 'mobile_wallet': return 'badge-mobile-wallet';
+    default: return 'badge-secondary';
+  }
+}
+
+function getPaymentModeBadge(mode) {
+  switch(mode) {
+    case 'cash': return 'badge-cash';
+    case 'credit': return 'badge-credit';
+    case 'debit_card': return 'badge-debit-card';
+    case 'bank_transfer': return 'badge-bank-transfer';
+    case 'cheque': return 'badge-cheque';
+    case 'other': return 'badge-other';
+    default: return 'badge-secondary';
+  }
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return str.replace(/[&<>]/g, function(m) {
+    if (m === '&') return '&amp;';
+    if (m === '<') return '&lt;';
+    if (m === '>') return '&gt;';
+    return m;
+  });
+}
+
+// ==================== CUSTOMER FUNCTIONS ====================
+
+async function loadCustomers() {
+  try {
+    const res = await fetch(`${API_BASE}customers/`);
+    customers = await res.json();
+    customers.sort((a, b) => {
+      const nameA = (a.name || a.full_name || '').toLowerCase();
+      const nameB = (b.name || b.full_name || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+    const customerSelect = document.getElementById('customerSelect');
+    customerSelect.innerHTML = '<option value="">-- Select Customer --</option>';
+    customers.forEach(customer => {
+      const name = customer.name || customer.full_name || `Customer ${customer.id}`;
+      customerSelect.innerHTML += `<option value="${customer.id}">${escapeHtml(name)}</option>`;
+    });
+  } catch (error) {
+    console.error('Error loading customers:', error);
+    showAlert('Failed to load customers', 'danger');
+  }
+}
+
+document.getElementById('customerSelect').addEventListener('change', async function() {
+  selectedCustomerId = this.value;
+  if (selectedCustomerId) {
+    await loadCustomerDetails(selectedCustomerId);
+    await loadCustomerSalesReport(selectedCustomerId);
+    document.getElementById('selectedCustomerInfo').classList.remove('d-none');
+    document.getElementById('salesReportSection').classList.remove('d-none');
+    document.getElementById('recordPaymentSection').classList.remove('d-none');
+    document.getElementById('ledgerHistorySection').classList.add('d-none');
+    document.getElementById('recordPaymentDate').value = new Date().toISOString().split('T')[0];
+    updatePaymentFormBalance();
+    setTimeout(() => { const amt = document.getElementById('recordPaymentAmount'); if(amt) amt.focus(); }, 300);
+  } else {
+    document.getElementById('selectedCustomerInfo').classList.add('d-none');
+    document.getElementById('salesReportSection').classList.add('d-none');
+    document.getElementById('recordPaymentSection').classList.add('d-none');
+    document.getElementById('ledgerHistorySection').classList.add('d-none');
+  }
+});
+
+async function loadCustomerDetails(customerId) {
+  const customer = customers.find(c => c.id == customerId);
+  if (customer) {
+    document.getElementById('selectedCustomerName').textContent = customer.name || customer.full_name || `Customer ${customer.id}`;
+    document.getElementById('selectedCustomerContact').textContent = `Contact: ${customer.phone || 'N/A'} | Email: ${customer.email || 'N/A'}`;
+    document.getElementById('selectedCustomerAddress').textContent = `Address: ${customer.address || 'N/A'}`;
+  }
+}
+
+async function loadCustomerSalesReport(customerId) {
+  try {
+    const salesRes = await fetch(`${API_BASE}sales-orders/`);
+    let allSalesOrders = await salesRes.json();
+    salesOrders = allSalesOrders.filter(order => order.customer_id == customerId);
+    const paymentsRes = await fetch(`${API_BASE}sales-payments/`);
+    const allSalesPayments = await paymentsRes.json();
+    const customerOrderIds = salesOrders.map(order => order.id);
+    salesPayments = allSalesPayments.filter(payment => customerOrderIds.includes(payment.sales_order_id));
+    
+    let totalSales = 0, totalPaid = 0, totalBalance = 0, pendingInvoices = 0;
+    salesOrders.forEach(order => {
+      totalSales += parseFloat(order.grand_total) || 0;
+      const orderPayments = salesPayments.filter(p => p.sales_order_id == order.id);
+      const paidAmount = orderPayments.reduce((sum, p) => sum + parseFloat(p.amount), 0);
+      totalPaid += paidAmount;
+      totalBalance += parseFloat(order.grand_total) - paidAmount;
+      if ((parseFloat(order.grand_total) - paidAmount) > 0) pendingInvoices++;
+    });
+    
+    document.getElementById('totalSalesAmount').textContent = formatCurrency(totalSales);
+    document.getElementById('totalPaidAmount').textContent = formatCurrency(totalPaid);
+    document.getElementById('balanceDueAmount').textContent = formatCurrency(totalBalance);
+    document.getElementById('pendingInvoicesCount').textContent = pendingInvoices;
+    document.getElementById('selectedCustomerBalance').textContent = formatCurrency(totalBalance);
+    currentBalanceDue = totalBalance;
+    updatePaymentFormBalance();
+    
+    const statusEl = document.getElementById('selectedCustomerBalanceStatus');
+    if (totalBalance > 0) { statusEl.textContent = 'Pending'; statusEl.className = 'badge bg-danger'; }
+    else if (totalBalance < 0) { statusEl.textContent = 'Credit'; statusEl.className = 'badge bg-success'; }
+    else { statusEl.textContent = 'Paid'; statusEl.className = 'badge bg-success'; }
+    
+    const paidPercentage = totalSales > 0 ? (totalPaid / totalSales * 100) : 100;
+    document.getElementById('paymentProgressBar').style.width = `${paidPercentage}%`;
+    document.getElementById('paidPercentage').textContent = `${paidPercentage.toFixed(1)}%`;
+    document.getElementById('duePercentage').textContent = `${(100 - paidPercentage).toFixed(1)}%`;
+  } catch (error) {
+    console.error('Error loading sales report:', error);
+    showAlert('Failed to load sales report', 'danger');
+  }
+}
+
+function updatePaymentFormBalance() {
+  document.getElementById('recordBalanceDue').textContent = formatCurrency(currentBalanceDue);
+  document.getElementById('recordPaymentAmount').max = currentBalanceDue;
+}
+
+function findSalesOrderForCustomer() {
+  if (!selectedCustomerId || salesOrders.length === 0) return null;
+  const pendingOrder = salesOrders.find(order => {
+    const orderPayments = salesPayments.filter(p => p.sales_order_id == order.id);
+    const paidAmount = orderPayments.reduce((sum, p) => sum + parseFloat(p.amount), 0);
+    return (parseFloat(order.grand_total) - paidAmount) > 0;
+  });
+  return pendingOrder || salesOrders[0];
+}
+
+async function loadCustomerLedgerHistory(customerId) {
+  try {
+    const customerOrders = salesOrders.filter(order => order.customer_id == customerId);
+    const customerSalesPayments = salesPayments.filter(payment => customerOrders.some(order => order.id == payment.sales_order_id));
+    const ledgerMap = new Map();
+    
+    customerOrders.forEach(order => {
+      const key = `sale_${order.id}`;
+      if (!ledgerMap.has(key)) {
+        ledgerMap.set(key, {
+          date: order.order_date, type: 'Sale', invoice: `SO-${order.id}`,
+          payment_method: 'N/A', description: `Sales Order #${order.id}`,
+          amount: parseFloat(order.grand_total), status: order.payment_status || 'pending',
+          sortDate: new Date(order.order_date)
+        });
+      }
+    });
+    
+    customerSalesPayments.forEach(payment => {
+      const key = `payment_${payment.id}`;
+      if (!ledgerMap.has(key)) {
+        ledgerMap.set(key, {
+          date: payment.payment_date, type: 'Payment', invoice: `SO-${payment.sales_order_id}`,
+          payment_method: payment.payment_method, description: `Payment for Order #${payment.sales_order_id}`,
+          amount: -parseFloat(payment.amount), status: 'completed', reference: payment.reference_no,
+          sortDate: new Date(payment.payment_date)
+        });
+      }
+    });
+    
+    ledgerHistory = Array.from(ledgerMap.values());
+    // Sort by date DESCENDING (latest first) - FIXED
+    ledgerHistory.sort((a, b) => new Date(b.date) - new Date(a.date));
+    
+    // Calculate running balance in chronological order first, then display in descending order
+    let chronologicalHistory = [...ledgerHistory].sort((a, b) => new Date(a.date) - new Date(b.date));
+    let runningBalance = 0;
+    chronologicalHistory.forEach(entry => {
+      runningBalance += entry.amount;
+      entry.balance = runningBalance;
+    });
+    
+    // Now sort back to descending for display
+    ledgerHistory.sort((a, b) => new Date(b.date) - new Date(a.date));
+    
+    return true;
+  } catch (error) { console.error('Error loading ledger history:', error); return false; }
+}
+
+function renderLedgerHistory() {
+  const tbody = document.getElementById('ledgerHistoryTbody');
+  const searchTerm = document.getElementById('ledgerSearchInput').value.toLowerCase();
+  let filtered = ledgerHistory.filter(entry => 
+    entry.invoice.toLowerCase().includes(searchTerm) || entry.description.toLowerCase().includes(searchTerm));
+  
+  document.getElementById('totalTransactions').textContent = filtered.length;
+  let totalAmount = filtered.reduce((sum, e) => sum + Math.abs(e.amount), 0);
+  document.getElementById('totalAmount').textContent = formatCurrency(totalAmount);
+  
+  const totalPages = Math.ceil(filtered.length / ledgerRowsPerPage);
+  if (ledgerCurrentPage > totalPages) ledgerCurrentPage = totalPages || 1;
+  const start = (ledgerCurrentPage - 1) * ledgerRowsPerPage;
+  const pageData = filtered.slice(start, start + ledgerRowsPerPage);
+  
+  tbody.innerHTML = '';
+  if (pageData.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4"><div class="alert alert-info mb-0">No ledger history found.</div></td></tr>';
+    setupLedgerPagination(totalPages);
+    return;
+  }
+  
+  pageData.forEach((entry, index) => {
+    const isPayment = entry.type === 'Payment';
+    const amountClass = isPayment ? 'text-success' : 'text-danger';
+    const badgeClass = isPayment ? 'bg-success' : 'bg-primary';
+    tbody.innerHTML += `<tr>
+      <td>${start + index + 1}</td>
+      <td>${formatDate(entry.date)}</td>
+      <td><span class="badge ${badgeClass}">${entry.type}</span></td>
+      <td>${entry.invoice}</td>
+      <td>${entry.payment_method !== 'N/A' ? `<span class="badge ${getPaymentMethodBadge(entry.payment_method)}">${entry.payment_method.replace('_', ' ').toUpperCase()}</span>` : 'N/A'}</td>
+      <td>${entry.description}</td>
+      <td class="${amountClass} fw-bold">${isPayment ? '-' : '+'}${formatCurrency(Math.abs(entry.amount))}</td>
+      <td class="${entry.balance >= 0 ? 'text-danger' : 'text-success'} fw-bold">${formatCurrency(entry.balance)}</td>
+      <td><span class="badge ${entry.status === 'completed' ? 'bg-success' : 'bg-warning'}">${entry.status}</span></td>
+    </tr>`;
+  });
+  setupLedgerPagination(totalPages);
+}
+
+function setupLedgerPagination(totalPages) {
+  const pagination = document.getElementById('ledgerPagination');
+  pagination.innerHTML = '';
+  if (totalPages <= 1) return;
+  const prevLi = document.createElement('li');
+  prevLi.className = `page-item ${ledgerCurrentPage === 1 ? 'disabled' : ''}`;
+  prevLi.innerHTML = '<a class="page-link" href="#"><i class="bi bi-chevron-left"></i></a>';
+  prevLi.querySelector('a').addEventListener('click', (e) => { e.preventDefault(); if (ledgerCurrentPage > 1) { ledgerCurrentPage--; renderLedgerHistory(); } });
+  pagination.appendChild(prevLi);
+  for (let i = 1; i <= totalPages; i++) {
+    const li = document.createElement('li');
+    li.className = `page-item ${i === ledgerCurrentPage ? 'active' : ''}`;
+    li.innerHTML = `<a class="page-link" href="#">${i}</a>`;
+    li.querySelector('a').addEventListener('click', (e) => { e.preventDefault(); ledgerCurrentPage = i; renderLedgerHistory(); });
+    pagination.appendChild(li);
+  }
+  const nextLi = document.createElement('li');
+  nextLi.className = `page-item ${ledgerCurrentPage === totalPages ? 'disabled' : ''}`;
+  nextLi.innerHTML = '<a class="page-link" href="#"><i class="bi bi-chevron-right"></i></a>';
+  nextLi.querySelector('a').addEventListener('click', (e) => { e.preventDefault(); if (ledgerCurrentPage < totalPages) { ledgerCurrentPage++; renderLedgerHistory(); } });
+  pagination.appendChild(nextLi);
+}
+
+// ==================== SUPPLIER FUNCTIONS ====================
+
+async function loadSuppliers() {
+  try {
+    const res = await fetch(`${API_BASE}suppliers`);
+    suppliers = await res.json();
+    suppliers.sort((a, b) => {
+      const nameA = (a.name || a.full_name || '').toLowerCase();
+      const nameB = (b.name || b.full_name || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+    const supplierSelect = document.getElementById('supplierSelect');
+    supplierSelect.innerHTML = '<option value="">-- Select Supplier --</option>';
+    suppliers.forEach(supplier => {
+      const name = supplier.name || supplier.full_name || `Supplier ${supplier.id}`;
+      supplierSelect.innerHTML += `<option value="${supplier.id}">${escapeHtml(name)}</option>`;
+    });
+  } catch (error) {
+    console.error('Error loading suppliers:', error);
+    showAlert('Failed to load suppliers', 'danger');
+  }
+}
+
+document.getElementById('supplierSelect').addEventListener('change', async function() {
+  selectedSupplierId = this.value;
+  if (selectedSupplierId) {
+    await loadSupplierDetails(selectedSupplierId);
+    await loadSupplierPurchaseReport(selectedSupplierId);
+    document.getElementById('selectedSupplierInfo').classList.remove('d-none');
+    document.getElementById('purchaseReportSection').classList.remove('d-none');
+    document.getElementById('recordSupplierPaymentSection').classList.remove('d-none');
+    document.getElementById('supplierLedgerHistorySection').classList.add('d-none');
+    document.getElementById('recordSupplierPaymentDate').value = new Date().toISOString().split('T')[0];
+    updateSupplierPaymentFormBalance();
+    setTimeout(() => { const amt = document.getElementById('recordSupplierPaymentAmount'); if(amt) amt.focus(); }, 300);
+  } else {
+    document.getElementById('selectedSupplierInfo').classList.add('d-none');
+    document.getElementById('purchaseReportSection').classList.add('d-none');
+    document.getElementById('recordSupplierPaymentSection').classList.add('d-none');
+    document.getElementById('supplierLedgerHistorySection').classList.add('d-none');
+  }
+});
+
+async function loadSupplierDetails(supplierId) {
+  const supplier = suppliers.find(s => s.id == supplierId);
+  if (supplier) {
+    document.getElementById('selectedSupplierName').textContent = supplier.name || supplier.full_name || `Supplier ${supplier.id}`;
+    document.getElementById('selectedSupplierContact').textContent = `Contact: ${supplier.contact_person || supplier.phone || 'N/A'}`;
+    document.getElementById('selectedSupplierAddress').textContent = `Address: ${supplier.address || 'N/A'}`;
+  }
+}
+
+async function loadSupplierPurchaseReport(supplierId) {
+  try {
+    const purchaseRes = await fetch(`${API_BASE}purchase-orders/`);
+    let allPurchaseOrders = await purchaseRes.json();
+    purchaseOrders = allPurchaseOrders.filter(order => order.supplier_id == supplierId);
+    const paymentsRes = await fetch(`${API_BASE}purchase-payments/`);
+    const allPurchasePayments = await paymentsRes.json();
+    const supplierOrderIds = purchaseOrders.map(order => order.id);
+    purchasePayments = allPurchasePayments.filter(payment => supplierOrderIds.includes(payment.purchase_order_id));
+    
+    let totalPurchases = 0, totalPaid = 0, totalBalance = 0, pendingOrders = 0;
+    purchaseOrders.forEach(order => {
+      totalPurchases += parseFloat(order.total_amount) || 0;
+      const orderPayments = purchasePayments.filter(p => p.purchase_order_id == order.id);
+      const paidAmount = orderPayments.reduce((sum, p) => sum + parseFloat(p.amount_paid), 0);
+      totalPaid += paidAmount;
+      totalBalance += parseFloat(order.total_amount) - paidAmount;
+      if ((parseFloat(order.total_amount) - paidAmount) > 0) pendingOrders++;
+    });
+    
+    document.getElementById('totalPurchasesAmount').textContent = formatCurrency(totalPurchases);
+    document.getElementById('totalSupplierPaidAmount').textContent = formatCurrency(totalPaid);
+    document.getElementById('supplierBalanceDueAmount').textContent = formatCurrency(totalBalance);
+    document.getElementById('pendingOrdersCount').textContent = pendingOrders;
+    document.getElementById('selectedSupplierBalance').textContent = formatCurrency(totalBalance);
+    currentSupplierBalanceDue = totalBalance;
+    updateSupplierPaymentFormBalance();
+    
+    const statusEl = document.getElementById('selectedSupplierBalanceStatus');
+    if (totalBalance > 0) { statusEl.textContent = 'Pending'; statusEl.className = 'badge bg-danger'; }
+    else if (totalBalance < 0) { statusEl.textContent = 'Credit'; statusEl.className = 'badge bg-success'; }
+    else { statusEl.textContent = 'Paid'; statusEl.className = 'badge bg-success'; }
+    
+    const paidPercentage = totalPurchases > 0 ? (totalPaid / totalPurchases * 100) : 100;
+    document.getElementById('supplierPaymentProgressBar').style.width = `${paidPercentage}%`;
+    document.getElementById('supplierPaidPercentage').textContent = `${paidPercentage.toFixed(1)}%`;
+    document.getElementById('supplierDuePercentage').textContent = `${(100 - paidPercentage).toFixed(1)}%`;
+  } catch (error) {
+    console.error('Error loading purchase report:', error);
+    showAlert('Failed to load purchase report', 'danger');
+  }
+}
+
+function updateSupplierPaymentFormBalance() {
+  document.getElementById('recordSupplierBalanceDue').textContent = formatCurrency(currentSupplierBalanceDue);
+  document.getElementById('recordSupplierPaymentAmount').max = currentSupplierBalanceDue;
+}
+
+function findPurchaseOrderForSupplier() {
+  if (!selectedSupplierId || purchaseOrders.length === 0) return null;
+  const pendingOrder = purchaseOrders.find(order => {
+    const orderPayments = purchasePayments.filter(p => p.purchase_order_id == order.id);
+    const paidAmount = orderPayments.reduce((sum, p) => sum + parseFloat(p.amount_paid), 0);
+    return (parseFloat(order.total_amount) - paidAmount) > 0;
+  });
+  return pendingOrder || purchaseOrders[0];
+}
+
+async function loadSupplierLedgerHistory(supplierId) {
+  try {
+    const supplierOrders = purchaseOrders.filter(order => order.supplier_id == supplierId);
+    const supplierPurchasePayments = purchasePayments.filter(payment => supplierOrders.some(order => order.id == payment.purchase_order_id));
+    const ledgerMap = new Map();
+    
+    supplierOrders.forEach(order => {
+      const key = `purchase_${order.id}`;
+      if (!ledgerMap.has(key)) {
+        ledgerMap.set(key, {
+          date: order.purchase_date, type: 'Purchase', order: `PO-${order.id}`,
+          payment_mode: 'N/A', description: `Purchase Order #${order.id}`,
+          amount: -parseFloat(order.total_amount), status: order.status || 'pending'
+        });
+      }
+    });
+    
+    supplierPurchasePayments.forEach(payment => {
+      const key = `payment_${payment.id}`;
+      if (!ledgerMap.has(key)) {
+        ledgerMap.set(key, {
+          date: payment.payment_date, type: 'Payment', order: `PO-${payment.purchase_order_id}`,
+          payment_mode: payment.payment_mode, description: `Payment for Order #${payment.purchase_order_id}`,
+          amount: parseFloat(payment.amount_paid), status: 'completed', reference: payment.reference_no
+        });
+      }
+    });
+    
+    supplierLedgerHistory = Array.from(ledgerMap.values());
+    // Sort by date DESCENDING (latest first) - FIXED
+    supplierLedgerHistory.sort((a, b) => new Date(b.date) - new Date(a.date));
+    
+    // Calculate running balance in chronological order first
+    let chronologicalHistory = [...supplierLedgerHistory].sort((a, b) => new Date(a.date) - new Date(b.date));
+    let runningBalance = 0;
+    chronologicalHistory.forEach(entry => {
+      runningBalance += entry.amount;
+      entry.balance = runningBalance;
+    });
+    
+    // Sort back to descending for display
+    supplierLedgerHistory.sort((a, b) => new Date(b.date) - new Date(a.date));
+    
+    return true;
+  } catch (error) { console.error('Error loading supplier ledger history:', error); return false; }
+}
+
+function renderSupplierLedgerHistory() {
+  const tbody = document.getElementById('supplierLedgerHistoryTbody');
+  const searchTerm = document.getElementById('supplierLedgerSearchInput').value.toLowerCase();
+  let filtered = supplierLedgerHistory.filter(entry => 
+    entry.order.toLowerCase().includes(searchTerm) || entry.description.toLowerCase().includes(searchTerm));
+  
+  document.getElementById('supplierTotalTransactions').textContent = filtered.length;
+  let totalAmount = filtered.reduce((sum, e) => sum + Math.abs(e.amount), 0);
+  document.getElementById('supplierTotalAmount').textContent = formatCurrency(totalAmount);
+  
+  const totalPages = Math.ceil(filtered.length / supplierLedgerRowsPerPage);
+  if (supplierLedgerCurrentPage > totalPages) supplierLedgerCurrentPage = totalPages || 1;
+  const start = (supplierLedgerCurrentPage - 1) * supplierLedgerRowsPerPage;
+  const pageData = filtered.slice(start, start + supplierLedgerRowsPerPage);
+  
+  tbody.innerHTML = '';
+  if (pageData.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4"><div class="alert alert-info mb-0">No ledger history found.</div></td></tr>';
+    setupSupplierLedgerPagination(totalPages);
+    return;
+  }
+  
+  pageData.forEach((entry, index) => {
+    const isPayment = entry.type === 'Payment';
+    const amountClass = isPayment ? 'text-success' : 'text-danger';
+    const badgeClass = isPayment ? 'bg-success' : 'bg-warning';
+    tbody.innerHTML += `<tr>
+      <td>${start + index + 1}</td>
+      <td>${formatDate(entry.date)}</td>
+      <td><span class="badge ${badgeClass}">${entry.type}</span></td>
+      <td>${entry.order}</td>
+      <td>${entry.payment_mode !== 'N/A' ? `<span class="badge ${getPaymentModeBadge(entry.payment_mode)}">${entry.payment_mode.replace('_', ' ').toUpperCase()}</span>` : 'N/A'}</td>
+      <td>${entry.description}</td>
+      <td class="${amountClass} fw-bold">${isPayment ? '+' : '-'}${formatCurrency(Math.abs(entry.amount))}</td>
+      <td class="${entry.balance >= 0 ? 'text-success' : 'text-danger'} fw-bold">${formatCurrency(entry.balance)}</td>
+      <td><span class="badge ${entry.status === 'completed' ? 'bg-success' : 'bg-warning'}">${entry.status}</span></td>
+    </tr>`;
+  });
+  setupSupplierLedgerPagination(totalPages);
+}
+
+function setupSupplierLedgerPagination(totalPages) {
+  const pagination = document.getElementById('supplierLedgerPagination');
+  pagination.innerHTML = '';
+  if (totalPages <= 1) return;
+  const prevLi = document.createElement('li');
+  prevLi.className = `page-item ${supplierLedgerCurrentPage === 1 ? 'disabled' : ''}`;
+  prevLi.innerHTML = '<a class="page-link" href="#"><i class="bi bi-chevron-left"></i></a>';
+  prevLi.querySelector('a').addEventListener('click', (e) => { e.preventDefault(); if (supplierLedgerCurrentPage > 1) { supplierLedgerCurrentPage--; renderSupplierLedgerHistory(); } });
+  pagination.appendChild(prevLi);
+  for (let i = 1; i <= totalPages; i++) {
+    const li = document.createElement('li');
+    li.className = `page-item ${i === supplierLedgerCurrentPage ? 'active' : ''}`;
+    li.innerHTML = `<a class="page-link" href="#">${i}</a>`;
+    li.querySelector('a').addEventListener('click', (e) => { e.preventDefault(); supplierLedgerCurrentPage = i; renderSupplierLedgerHistory(); });
+    pagination.appendChild(li);
+  }
+  const nextLi = document.createElement('li');
+  nextLi.className = `page-item ${supplierLedgerCurrentPage === totalPages ? 'disabled' : ''}`;
+  nextLi.innerHTML = '<a class="page-link" href="#"><i class="bi bi-chevron-right"></i></a>';
+  nextLi.querySelector('a').addEventListener('click', (e) => { e.preventDefault(); if (supplierLedgerCurrentPage < totalPages) { supplierLedgerCurrentPage++; renderSupplierLedgerHistory(); } });
+  pagination.appendChild(nextLi);
+}
+
+// ==================== PAYMENT SUBMISSIONS ====================
+
+document.getElementById('recordPaymentForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (isProcessingCustomerPayment) { showAlert('Please wait, payment is being processed...', 'warning'); return; }
+  if (!selectedCustomerId) { showAlert('Please select a customer first', 'warning'); return; }
+  
+  const amount = parseFloat(document.getElementById('recordPaymentAmount').value);
+  if (amount <= 0) { showAlert('Please enter a valid amount', 'warning'); return; }
+  if (amount > currentBalanceDue && currentBalanceDue > 0) { showAlert(`Amount cannot exceed balance due of ${formatCurrency(currentBalanceDue)}`, 'warning'); return; }
+  
+  const paymentDate = document.getElementById('recordPaymentDate').value;
+  const paymentMethod = document.getElementById('recordPaymentMethod').value;
+  const reference = document.getElementById('recordPaymentRef').value;
+  
+  try {
+    isProcessingCustomerPayment = true;
+    const salesOrder = findSalesOrderForCustomer();
+    if (!salesOrder) { showAlert('No sales order found for this customer', 'warning'); isProcessingCustomerPayment = false; return; }
+    
+    const paymentData = {
+      sales_order_id: salesOrder.id,
+      payment_method: paymentMethod,
+      amount: amount,
+      reference_no: reference || `PAY-${Date.now()}`,
+      payment_date: formatDateTime(paymentDate)
+    };
+    
+    const response = await fetch(`${API_BASE}sales-payments/`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(paymentData)
+    });
+    
+    if (!response.ok) throw new Error('Failed to record payment');
+    const savedPayment = await response.json();
+    
+    document.getElementById('recordPaymentAmount').value = '';
+    document.getElementById('recordPaymentRef').value = '';
+    document.getElementById('recordPaymentDesc').value = '';
+    
+    showSuccessToast(`✓ Payment of ${formatCurrency(amount)} recorded successfully!`);
+    
+    await loadCustomerSalesReport(selectedCustomerId);
+    salesPayments.push(savedPayment);
+    currentBalanceDue -= amount;
+    if (currentBalanceDue < 0) currentBalanceDue = 0;
+    updatePaymentFormBalance();
+    
+    if (!document.getElementById('ledgerHistorySection').classList.contains('d-none')) {
+      await loadCustomerLedgerHistory(selectedCustomerId);
+      renderLedgerHistory();
+    }
+    
+    // Focus on search field after payment
+    const searchField = document.getElementById('customerSearchInput');
+    if (searchField) {
+      searchField.focus();
+      searchField.select();
+    }
+    
+  } catch (error) {
+    console.error('Error recording payment:', error);
+    showAlert('Failed to record payment: ' + error.message, 'danger');
+  } finally {
+    isProcessingCustomerPayment = false;
+  }
+});
+
+document.getElementById('recordSupplierPaymentForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (isProcessingSupplierPayment) { showAlert('Please wait, payment is being processed...', 'warning'); return; }
+  if (!selectedSupplierId) { showAlert('Please select a supplier first', 'warning'); return; }
+  
+  const amount = parseFloat(document.getElementById('recordSupplierPaymentAmount').value);
+  if (amount <= 0) { showAlert('Please enter a valid amount', 'warning'); return; }
+  if (amount > currentSupplierBalanceDue && currentSupplierBalanceDue > 0) { showAlert(`Amount cannot exceed balance due of ${formatCurrency(currentSupplierBalanceDue)}`, 'warning'); return; }
+  
+  const paymentDate = document.getElementById('recordSupplierPaymentDate').value;
+  const paymentMode = document.getElementById('recordSupplierPaymentMode').value;
+  const reference = document.getElementById('recordSupplierPaymentRef').value;
+  
+  try {
+    isProcessingSupplierPayment = true;
+    const purchaseOrder = findPurchaseOrderForSupplier();
+    if (!purchaseOrder) { showAlert('No purchase order found for this supplier', 'warning'); isProcessingSupplierPayment = false; return; }
+    
+    const paymentData = {
+      purchase_order_id: purchaseOrder.id,
+      payment_date: formatDateTime(paymentDate),
+      payment_mode: paymentMode,
+      amount_paid: amount,
+      reference_no: reference || `PPAY-${Date.now()}`
+    };
+    
+    const response = await fetch(`${API_BASE}purchase-payments/`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(paymentData)
+    });
+    
+    if (!response.ok) throw new Error('Failed to record payment');
+    const savedPayment = await response.json();
+    
+    document.getElementById('recordSupplierPaymentAmount').value = '';
+    document.getElementById('recordSupplierPaymentRef').value = '';
+    document.getElementById('recordSupplierPaymentDesc').value = '';
+    
+    showSuccessToast(`✓ Supplier payment of ${formatCurrency(amount)} recorded successfully!`);
+    
+    await loadSupplierPurchaseReport(selectedSupplierId);
+    purchasePayments.push(savedPayment);
+    currentSupplierBalanceDue -= amount;
+    if (currentSupplierBalanceDue < 0) currentSupplierBalanceDue = 0;
+    updateSupplierPaymentFormBalance();
+    
+    if (!document.getElementById('supplierLedgerHistorySection').classList.contains('d-none')) {
+      await loadSupplierLedgerHistory(selectedSupplierId);
+      renderSupplierLedgerHistory();
+    }
+    
+    // Focus on search field after payment
+    const searchField = document.getElementById('supplierSearchInput');
+    if (searchField) {
+      searchField.focus();
+      searchField.select();
+    }
+    
+  } catch (error) {
+    console.error('Error recording supplier payment:', error);
+    showAlert('Failed to record supplier payment: ' + error.message, 'danger');
+  } finally {
+    isProcessingSupplierPayment = false;
+  }
+});
+
+// ==================== SEARCH FUNCTIONS WITH KEYBOARD NAVIGATION ====================
+
+function searchCustomers(searchTerm) {
+  const resultsContainer = document.getElementById('customerSearchResults');
+  if (!searchTerm.trim()) { 
+    resultsContainer.classList.remove('show'); 
+    resultsContainer.innerHTML = ''; 
+    currentCustomerSelectedIndex = -1;
+    currentCustomerSearchResults = [];
+    return; 
+  }
+  const term = searchTerm.toLowerCase().trim();
+  const filteredCustomers = customers.filter(c => {
+    const name = (c.name || c.full_name || '').toLowerCase();
+    const phone = (c.phone || '').toLowerCase();
+    const email = (c.email || '').toLowerCase();
+    const address = (c.address || '').toLowerCase();
+    return name.includes(term) || phone.includes(term) || email.includes(term) || address.includes(term);
+  });
+  
+  currentCustomerSearchResults = filteredCustomers;
+  
+  if (filteredCustomers.length === 0) {
+    resultsContainer.innerHTML = '<div class="search-result-item"><div class="text-center text-muted py-3">No customers found</div></div>';
+    resultsContainer.classList.add('show');
+    currentCustomerSelectedIndex = -1;
+    return;
+  }
+  
+  let resultsHTML = '';
+  filteredCustomers.forEach((customer, idx) => {
+    const name = customer.name || customer.full_name || `Customer ${customer.id}`;
+    const selectedClass = idx === currentCustomerSelectedIndex ? 'selected' : '';
+    resultsHTML += `<div class="search-result-item ${selectedClass}" data-customer-id="${customer.id}" data-customer-name="${escapeHtml(name)}" data-index="${idx}">
+      <div class="search-result-name">${escapeHtml(name)}</div>
+      <div class="search-result-contact">${escapeHtml(customer.phone || 'No phone')}</div>
+      <div class="search-result-address"><i class="bi bi-geo-alt-fill me-1"></i>${escapeHtml(customer.address || 'No address')}</div>
+    </div>`;
+  });
+  resultsContainer.innerHTML = resultsHTML;
+  resultsContainer.classList.add('show');
+  
+  resultsContainer.querySelectorAll('.search-result-item').forEach(item => {
+    item.addEventListener('click', function() {
+      const customerId = this.getAttribute('data-customer-id');
+      document.getElementById('customerSearchInput').value = this.getAttribute('data-customer-name');
+      resultsContainer.classList.remove('show');
+      document.getElementById('customerSelect').value = customerId;
+      document.getElementById('customerSelect').dispatchEvent(new Event('change'));
+      currentCustomerSelectedIndex = -1;
+      currentCustomerSearchResults = [];
+    });
+  });
+}
+
+// Customer Search Keyboard Navigation
+document.getElementById('customerSearchInput').addEventListener('keydown', function(e) {
+  const resultsContainer = document.getElementById('customerSearchResults');
+  const resultItems = resultsContainer.querySelectorAll('.search-result-item');
+  
+  if (!resultsContainer.classList.contains('show') || resultItems.length === 0) {
+    return;
+  }
+  
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (currentCustomerSelectedIndex < resultItems.length - 1) {
+      currentCustomerSelectedIndex++;
+    } else {
+      currentCustomerSelectedIndex = 0;
+    }
+    updateCustomerSelection(resultItems);
+  } 
+  else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (currentCustomerSelectedIndex > 0) {
+      currentCustomerSelectedIndex--;
+    } else {
+      currentCustomerSelectedIndex = resultItems.length - 1;
+    }
+    updateCustomerSelection(resultItems);
+  }
+  else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (currentCustomerSelectedIndex >= 0 && resultItems[currentCustomerSelectedIndex]) {
+      resultItems[currentCustomerSelectedIndex].click();
+    } else if (resultItems.length > 0) {
+      resultItems[0].click();
+    }
+  }
+  else if (e.key === 'Escape') {
+    resultsContainer.classList.remove('show');
+    currentCustomerSelectedIndex = -1;
+    currentCustomerSearchResults = [];
+  }
+});
+
+function updateCustomerSelection(resultItems) {
+  resultItems.forEach((item, idx) => {
+    if (idx === currentCustomerSelectedIndex) {
+      item.classList.add('selected');
+      item.scrollIntoView({ block: 'nearest' });
+    } else {
+      item.classList.remove('selected');
+    }
+  });
+}
+
+function searchSuppliers(searchTerm) {
+  const resultsContainer = document.getElementById('supplierSearchResults');
+  if (!searchTerm.trim()) { 
+    resultsContainer.classList.remove('show'); 
+    resultsContainer.innerHTML = ''; 
+    currentSupplierSelectedIndex = -1;
+    currentSupplierSearchResults = [];
+    return; 
+  }
+  const term = searchTerm.toLowerCase().trim();
+  const filteredSuppliers = suppliers.filter(s => {
+    const name = (s.name || s.full_name || '').toLowerCase();
+    const contact = (s.contact_person || '').toLowerCase();
+    const phone = (s.phone || '').toLowerCase();
+    const address = (s.address || '').toLowerCase();
+    return name.includes(term) || contact.includes(term) || phone.includes(term) || address.includes(term);
+  });
+  
+  currentSupplierSearchResults = filteredSuppliers;
+  
+  if (filteredSuppliers.length === 0) {
+    resultsContainer.innerHTML = '<div class="search-result-item"><div class="text-center text-muted py-3">No suppliers found</div></div>';
+    resultsContainer.classList.add('show');
+    currentSupplierSelectedIndex = -1;
+    return;
+  }
+  
+  let resultsHTML = '';
+  filteredSuppliers.forEach((supplier, idx) => {
+    const name = supplier.name || supplier.full_name || `Supplier ${supplier.id}`;
+    const selectedClass = idx === currentSupplierSelectedIndex ? 'selected' : '';
+    resultsHTML += `<div class="search-result-item ${selectedClass}" data-supplier-id="${supplier.id}" data-supplier-name="${escapeHtml(name)}" data-index="${idx}">
+      <div class="search-result-name">${escapeHtml(name)}</div>
+      <div class="search-result-contact">${escapeHtml(supplier.contact_person || supplier.phone || 'No contact')}</div>
+      <div class="search-result-address"><i class="bi bi-geo-alt-fill me-1"></i>${escapeHtml(supplier.address || 'No address')}</div>
+    </div>`;
+  });
+  resultsContainer.innerHTML = resultsHTML;
+  resultsContainer.classList.add('show');
+  
+  resultsContainer.querySelectorAll('.search-result-item').forEach(item => {
+    item.addEventListener('click', function() {
+      const supplierId = this.getAttribute('data-supplier-id');
+      document.getElementById('supplierSearchInput').value = this.getAttribute('data-supplier-name');
+      resultsContainer.classList.remove('show');
+      document.getElementById('supplierSelect').value = supplierId;
+      document.getElementById('supplierSelect').dispatchEvent(new Event('change'));
+      currentSupplierSelectedIndex = -1;
+      currentSupplierSearchResults = [];
+    });
+  });
+}
+
+// Supplier Search Keyboard Navigation
+document.getElementById('supplierSearchInput').addEventListener('keydown', function(e) {
+  const resultsContainer = document.getElementById('supplierSearchResults');
+  const resultItems = resultsContainer.querySelectorAll('.search-result-item');
+  
+  if (!resultsContainer.classList.contains('show') || resultItems.length === 0) {
+    return;
+  }
+  
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (currentSupplierSelectedIndex < resultItems.length - 1) {
+      currentSupplierSelectedIndex++;
+    } else {
+      currentSupplierSelectedIndex = 0;
+    }
+    updateSupplierSelection(resultItems);
+  } 
+  else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (currentSupplierSelectedIndex > 0) {
+      currentSupplierSelectedIndex--;
+    } else {
+      currentSupplierSelectedIndex = resultItems.length - 1;
+    }
+    updateSupplierSelection(resultItems);
+  }
+  else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (currentSupplierSelectedIndex >= 0 && resultItems[currentSupplierSelectedIndex]) {
+      resultItems[currentSupplierSelectedIndex].click();
+    } else if (resultItems.length > 0) {
+      resultItems[0].click();
+    }
+  }
+  else if (e.key === 'Escape') {
+    resultsContainer.classList.remove('show');
+    currentSupplierSelectedIndex = -1;
+    currentSupplierSearchResults = [];
+  }
+});
+
+function updateSupplierSelection(resultItems) {
+  resultItems.forEach((item, idx) => {
+    if (idx === currentSupplierSelectedIndex) {
+      item.classList.add('selected');
+      item.scrollIntoView({ block: 'nearest' });
+    } else {
+      item.classList.remove('selected');
+    }
+  });
+}
+
+function clearCustomerSearch() { 
+  document.getElementById('customerSearchInput').value = ''; 
+  document.getElementById('customerSearchResults').classList.remove('show'); 
+  currentCustomerSelectedIndex = -1;
+  currentCustomerSearchResults = [];
+}
+function clearSupplierSearch() { 
+  document.getElementById('supplierSearchInput').value = ''; 
+  document.getElementById('supplierSearchResults').classList.remove('show');
+  currentSupplierSelectedIndex = -1;
+  currentSupplierSearchResults = [];
+}
+
+// ==================== EVENT LISTENERS ====================
+
+document.getElementById('customerSearchInput').addEventListener('input', function() {
+  clearTimeout(customerSearchTimeout);
+  currentCustomerSelectedIndex = -1;
+  customerSearchTimeout = setTimeout(() => searchCustomers(this.value), 300);
+});
+document.getElementById('btnClearCustomerSearch').addEventListener('click', clearCustomerSearch);
+document.getElementById('supplierSearchInput').addEventListener('input', function() {
+  clearTimeout(supplierSearchTimeout);
+  currentSupplierSelectedIndex = -1;
+  supplierSearchTimeout = setTimeout(() => searchSuppliers(this.value), 300);
+});
+document.getElementById('btnClearSupplierSearch').addEventListener('click', clearSupplierSearch);
+
+document.getElementById('btn-view-payment-history').addEventListener('click', async () => {
+  if (!selectedCustomerId) { showAlert('Please select a customer first', 'warning'); return; }
+  const customerOrders = salesOrders.filter(o => o.customer_id == selectedCustomerId);
+  const customerPayments = salesPayments.filter(p => customerOrders.some(o => o.id == p.sales_order_id));
+  let html = customerPayments.length === 0 ? '<div class="alert alert-info">No payment history</div>' : 
+    '<div class="table-responsive"><table class="table"><thead><tr><th>Date</th><th>Order</th><th>Amount</th><th>Reference</th></tr></thead><tbody>' +
+    customerPayments.map(p => `<tr><td>${formatDate(p.payment_date)}</td><td>SO-${p.sales_order_id}</td><td class="text-success">${formatCurrency(p.amount)}</td><td>${p.reference_no || 'N/A'}</td></tr>`).join('') + '</tbody></table></div>';
+  document.getElementById('paymentHistoryContent').innerHTML = html;
+  paymentHistoryModal.show();
+});
+
+document.getElementById('btn-view-supplier-payment-history').addEventListener('click', async () => {
+  if (!selectedSupplierId) { showAlert('Please select a supplier first', 'warning'); return; }
+  const supplierOrders = purchaseOrders.filter(o => o.supplier_id == selectedSupplierId);
+  const supplierPayments = purchasePayments.filter(p => supplierOrders.some(o => o.id == p.purchase_order_id));
+  let html = supplierPayments.length === 0 ? '<div class="alert alert-info">No payment history</div>' : 
+    '<div class="table-responsive"><table class="table"><thead><tr><th>Date</th><th>Order</th><th>Amount</th><th>Reference</th></tr></thead><tbody>' +
+    supplierPayments.map(p => `<td><td>${formatDate(p.payment_date)}</td><td>PO-${p.purchase_order_id}</td><td class="text-success">${formatCurrency(p.amount_paid)}</td><td>${p.reference_no || 'N/A'}</td></tr>`).join('') + '</tbody></table></div>';
+  document.getElementById('supplierPaymentHistoryContent').innerHTML = html;
+  supplierPaymentHistoryModal.show();
+});
+
+document.getElementById('btn-customer-summary').addEventListener('click', () => {
+  if (!selectedCustomerId) { showAlert('Please select a customer first', 'warning'); return; }
+  document.getElementById('salesReportSection').classList.remove('d-none');
+  document.getElementById('recordPaymentSection').classList.remove('d-none');
+  document.getElementById('ledgerHistorySection').classList.add('d-none');
+});
+
+document.getElementById('btn-customer-ledger').addEventListener('click', async () => {
+  if (!selectedCustomerId) { showAlert('Please select a customer first', 'warning'); return; }
+  document.getElementById('ledgerHistoryTbody').innerHTML = '<tr><td colspan="9" class="text-center py-4"><div class="spinner-border text-primary"></div><p>Loading...</p></td></tr>';
+  document.getElementById('ledgerHistorySection').classList.remove('d-none');
+  document.getElementById('salesReportSection').classList.add('d-none');
+  document.getElementById('recordPaymentSection').classList.add('d-none');
+  ledgerCurrentPage = 1;
+  await loadCustomerLedgerHistory(selectedCustomerId);
+  renderLedgerHistory();
+});
+
+document.getElementById('btn-supplier-summary').addEventListener('click', () => {
+  if (!selectedSupplierId) { showAlert('Please select a supplier first', 'warning'); return; }
+  document.getElementById('purchaseReportSection').classList.remove('d-none');
+  document.getElementById('recordSupplierPaymentSection').classList.remove('d-none');
+  document.getElementById('supplierLedgerHistorySection').classList.add('d-none');
+});
+
+document.getElementById('btn-supplier-ledger').addEventListener('click', async () => {
+  if (!selectedSupplierId) { showAlert('Please select a supplier first', 'warning'); return; }
+  document.getElementById('supplierLedgerHistoryTbody').innerHTML = '<tr><td colspan="9" class="text-center py-4"><div class="spinner-border text-primary"></div><p>Loading...</p>NonNull</td></tr>';
+  document.getElementById('supplierLedgerHistorySection').classList.remove('d-none');
+  document.getElementById('purchaseReportSection').classList.add('d-none');
+  document.getElementById('recordSupplierPaymentSection').classList.add('d-none');
+  supplierLedgerCurrentPage = 1;
+  await loadSupplierLedgerHistory(selectedSupplierId);
+  renderSupplierLedgerHistory();
+});
+
+document.getElementById('btnExportExcel').addEventListener('click', () => {
+  if (ledgerHistory.length === 0) { showAlert('No data to export', 'warning'); return; }
+  const excelData = ledgerHistory.map(e => ({ 'Date': formatDate(e.date), 'Type': e.type, 'Invoice': e.invoice, 'Amount': e.amount, 'Balance': e.balance }));
+  const ws = XLSX.utils.json_to_sheet(excelData);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Customer Ledger');
+  XLSX.writeFile(wb, `Customer_Ledger_${new Date().toISOString().split('T')[0]}.xlsx`);
+  showAlert('Excel exported successfully!', 'success');
+});
+
+document.getElementById('btnSupplierExportExcel').addEventListener('click', () => {
+  if (supplierLedgerHistory.length === 0) { showAlert('No data to export', 'warning'); return; }
+  const excelData = supplierLedgerHistory.map(e => ({ 'Date': formatDate(e.date), 'Type': e.type, 'Order': e.order, 'Amount': e.amount, 'Balance': e.balance }));
+  const ws = XLSX.utils.json_to_sheet(excelData);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Supplier Ledger');
+  XLSX.writeFile(wb, `Supplier_Ledger_${new Date().toISOString().split('T')[0]}.xlsx`);
+  showAlert('Excel exported successfully!', 'success');
+});
+
+document.getElementById('ledgerSearchInput').addEventListener('input', () => { ledgerCurrentPage = 1; renderLedgerHistory(); });
+document.getElementById('ledgerRowsPerPage').addEventListener('change', (e) => { ledgerRowsPerPage = parseInt(e.target.value); ledgerCurrentPage = 1; renderLedgerHistory(); });
+document.getElementById('supplierLedgerSearchInput').addEventListener('input', () => { supplierLedgerCurrentPage = 1; renderSupplierLedgerHistory(); });
+document.getElementById('supplierLedgerRowsPerPage').addEventListener('change', (e) => { supplierLedgerRowsPerPage = parseInt(e.target.value); supplierLedgerCurrentPage = 1; renderSupplierLedgerHistory(); });
+
+document.getElementById('btn-refresh').addEventListener('click', async () => {
+  const activeTab = document.querySelector('#ledgerTabs .nav-link.active');
+  if (activeTab.id === 'customer-tab' && selectedCustomerId) {
+    await loadCustomerSalesReport(selectedCustomerId);
+    if (!document.getElementById('ledgerHistorySection').classList.contains('d-none')) {
+      await loadCustomerLedgerHistory(selectedCustomerId);
+      renderLedgerHistory();
+    }
+    showAlert('Customer data refreshed', 'success');
+  } else if (activeTab.id === 'supplier-tab' && selectedSupplierId) {
+    await loadSupplierPurchaseReport(selectedSupplierId);
+    if (!document.getElementById('supplierLedgerHistorySection').classList.contains('d-none')) {
+      await loadSupplierLedgerHistory(selectedSupplierId);
+      renderSupplierLedgerHistory();
+    }
+    showAlert('Supplier data refreshed', 'success');
+  } else { showAlert('Please select a customer/supplier first', 'warning'); }
+});
+
+document.querySelectorAll('#ledgerTabs button').forEach(tab => {
+  tab.addEventListener('click', () => { clearCustomerSearch(); clearSupplierSearch(); });
+});
+
+// ==================== INITIALIZATION ====================
+
+async function init() {
+  await loadCustomers();
+  await loadSuppliers();
+  document.getElementById('recordPaymentDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('recordSupplierPaymentDate').value = new Date().toISOString().split('T')[0];
+}
+init();
+
+// Click outside to close search results
+document.addEventListener('click', function(event) {
+  if (!event.target.closest('.customer-search-container')) { 
+    document.getElementById('customerSearchResults').classList.remove('show'); 
+    currentCustomerSelectedIndex = -1;
+    currentCustomerSearchResults = [];
+  }
+  if (!event.target.closest('.supplier-search-container')) { 
+    document.getElementById('supplierSearchResults').classList.remove('show');
+    currentSupplierSelectedIndex = -1;
+    currentSupplierSearchResults = [];
+  }
+});
+
+</script>
+</body>
+</html>

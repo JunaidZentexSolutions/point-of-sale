@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sales Return Items | POS</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+<style>
+body {
+  display:flex;
+  min-height:100vh;
+  flex-direction:row;
+  overflow-x:hidden;
+  background-color:#f0f2f5;
+  font-family:'Segoe UI',sans-serif;
+}
+.sidebar {
+  width:240px;
+  background:#1f2937;
+  color:white;
+  flex-shrink:0;
+  padding:1rem;
+}
+.sidebar h2 { font-size:1.5rem; color:#38bdf8; margin-bottom:1rem; }
+.sidebar a { color:#e5e7eb; text-decoration:none; display:block; margin:8px 0; padding:8px; border-radius:6px; transition:background 0.2s; }
+.sidebar a:hover, .sidebar a.active { background:#334155; }
+/* Active Link Styling */
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.3);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  font-weight: 600;
+  position: relative;
+}
+
+#sidebar .nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 60%;
+  background: white;
+  border-radius: 0 2px 2px 0;
+}
+
+/* Hover effect for all links */
+#sidebar .nav-link:hover {
+  background: rgba(255,255,255,.2);
+ 
+}
+.content { flex-grow:1; padding:2rem; }
+.card { border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,0.08); margin-bottom:25px; }
+.card h3 { font-weight:600; }
+.table td, .table th { vertical-align:middle; text-align:center; }
+
+.header-row {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  margin-bottom:1rem;
+}
+.header-controls { display:flex; align-items:center; gap:0.5rem; }
+.header-controls input { width:250px; }
+.header-controls select { width:100px; }
+
+.pagination-wrapper { display:flex; justify-content:flex-end; margin-top:1rem; }
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <h2>POS Menu</h2>
+  <a href="#">Dashboard</a>
+  <a href="#">Customers</a>
+  <a href="#">Products</a>
+  <a href="#">Sales Returns</a>
+  <a href="#" class="active">Return Items</a>
+</div>
+
+<div class="content">
+  <div class="card p-4">
+    <div class="header-row">
+      <h3>Sales Return Items</h3>
+      <div class="header-controls">
+        <input type="text" id="searchInput" class="form-control" placeholder="🔍 Search by Return ID or Product ID..." />
+        <select id="rowsPerPage" class="form-select">
+          <option value="5">5 rows</option>
+          <option value="10" selected>10 rows</option>
+          <option value="25">25 rows</option>
+          <option value="50">50 rows</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-bordered align-middle">
+        <thead class="table-light">
+          <tr>
+            <th>ID</th>
+            <th>Sales Return ID</th>
+            <th>Product ID</th>
+            <th>Unit ID</th>
+            <th>Quantity</th>
+            <th>Refund Amount</th>
+            <th>Returnable</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="itemsTable"></tbody>
+      </table>
+    </div>
+
+    <div class="pagination-wrapper">
+      <ul class="pagination" id="pagination"></ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = "http://127.0.0.1:8000";
+let items = [];
+let currentPage = 1, rowsPerPage = 10;
+
+async function loadData() {
+  try {
+    const res = await fetch(`${API_BASE}/sales-return-items`);
+    items = await res.json();
+    items.sort((a,b)=>b.id - a.id);
+    renderTable();
+    renderPagination();
+  } catch(e){ console.error(e); alert("Failed to load data"); }
+}
+
+
+
+// Function to set active link based on current page
+function setActiveSidebarLink() {
+  // Get current page filename
+  const currentPage = window.location.pathname.split('/').pop();
+  
+  const navLinks = document.querySelectorAll('#sidebar .nav-link');
+  
+  navLinks.forEach(link => {
+    const linkHref = link.getAttribute('href');
+    
+    // Check if current page matches link href
+    if (linkHref === currentPage) {
+      link.classList.add('active');
+    } else {
+      link.classList.remove('active');
+    }
+  });
+}
+
+// Use this code after sidebar is loaded
+fetch('sidebar.html')
+  .then(response => response.text())
+  .then(data => {
+    document.getElementById('sidebar').innerHTML = data;
+    
+    // Set active link after sidebar is loaded
+    setTimeout(setActiveSidebarLink, 100);
+  })
+  .catch(error => {
+    console.error('Sidebar load error:', error);
+  });
+
+
+
+
+function renderTable() {
+  const tbody = document.getElementById("itemsTable");
+  tbody.innerHTML = "";
+  const filter = document.getElementById("searchInput").value.toLowerCase();
+  const filtered = items.filter(i => 
+    i.id.toString().includes(filter) || i.sales_return_id.toString().includes(filter) || i.product_id.toString().includes(filter)
+  );
+  const start = (currentPage-1)*rowsPerPage;
+  const pageData = filtered.slice(start, start+rowsPerPage);
+
+  pageData.forEach(i => {
+    tbody.innerHTML += `<tr>
+      <td>${i.id}</td>
+      <td>${i.sales_return_id}</td>
+      <td>${i.product_id}</td>
+      <td>${i.unit_id}</td>
+      <td>${parseFloat(i.quantity).toFixed(2)}</td>
+      <td>${parseFloat(i.refund_amount).toFixed(2)}</td>
+      <td>${i.is_returnable ? "Yes" : "No"}</td>
+      <td>
+        <button class="btn btn-sm btn-danger delete-btn" data-id="${i.id}">
+          <i class="fa-solid fa-trash"></i> Delete
+        </button>
+      </td>
+    </tr>`;
+  });
+
+  document.querySelectorAll(".delete-btn").forEach(btn=>{
+    btn.addEventListener("click",()=>deleteItem(btn.dataset.id));
+  });
+}
+
+function renderPagination() {
+  const pagination = document.getElementById("pagination");
+  pagination.innerHTML = "";
+  const filter = document.getElementById("searchInput").value.toLowerCase();
+  const filtered = items.filter(i => 
+    i.id.toString().includes(filter) || i.sales_return_id.toString().includes(filter) || i.product_id.toString().includes(filter)
+  );
+  const totalPages = Math.ceil(filtered.length/rowsPerPage);
+
+  for(let i=1;i<=totalPages;i++){
+    const li = document.createElement("li");
+    li.className = `page-item ${i===currentPage?'active':''}`;
+    li.innerHTML = `<a class="page-link" href="#">${i}</a>`;
+    li.addEventListener("click", e=>{
+      e.preventDefault();
+      currentPage = i;
+      renderTable();
+      renderPagination();
+    });
+    pagination.appendChild(li);
+  }
+}
+
+async function deleteItem(itemId) {
+  if(!confirm("Are you sure to delete this return item?")) return;
+  await fetch(`${API_BASE}/sales-return-items/${itemId}`, {method:"DELETE"});
+  alert("Return item deleted successfully!");
+  loadData();
+}
+
+// Event listeners
+document.getElementById("searchInput").addEventListener("input", ()=>{currentPage=1; renderTable(); renderPagination();});
+document.getElementById("rowsPerPage").addEventListener("change", e=>{rowsPerPage=parseInt(e.target.value); currentPage=1; renderTable(); renderPagination();});
+
+window.addEventListener("DOMContentLoaded", loadData);
+</script>
+</body>
+</html>

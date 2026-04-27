@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>POS — Customers</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+<style>
+body { 
+  background:#f5f6fa; 
+  font-family:"Segoe UI",sans-serif; 
+  overflow-x:hidden; 
+  font-size:14px; 
+  color:#333;
+  margin:0;
+}
+
+/* Sidebar */
+#sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 100vh;
+  background: #0d6efd;
+  color: #fff;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(0);
+  transition: transform .35s ease;
+  overflow: hidden;
+}
+
+#sidebar .sidebar-header {
+  padding: 1rem;
+  font-weight: bold;
+  text-align: center;
+  border-bottom: 1px solid rgba(255,255,255,.2);
+  flex-shrink: 0;
+}
+
+#sidebar .nav-wrapper {
+  flex: 1;
+  overflow-y: auto;
+  padding: .5rem 0;
+}
+
+#sidebar .nav-link {
+  color: #fff;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  font-size: .95rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+#sidebar .nav-link:hover,
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.2);
+}
+
+@media (max-width: 992px) {
+  #sidebar { transform: translateX(0); }
+  #sidebar.show { transform: translateX(-100%); }
+}
+
+#sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.35);
+  z-index: 1040;
+}
+
+#sidebar.show ~ #sidebar-overlay { display: block; }
+
+/* Active Link Styling */
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.3);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  font-weight: 600;
+  position: relative;
+}
+
+#sidebar .nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 60%;
+  background: white;
+  border-radius: 0 2px 2px 0;
+}
+
+/* Hover effect for all links */
+#sidebar .nav-link:hover {
+  background: rgba(255,255,255,.2);
+}
+
+#main-content {
+  margin-left: 240px;
+  transition: margin-left .35s ease;
+}
+
+@media (max-width: 992px) {
+  #main-content { margin-left: 0; }
+}
+
+.navbar { 
+  background:#fff; 
+  box-shadow:0 2px 6px rgba(0,0,0,.1); 
+  position:sticky; top:0; z-index:1030; 
+  flex-wrap:wrap; 
+  font-family:"Segoe UI",sans-serif; 
+}
+
+#top-actions { display:flex; align-items:center; gap:8px; margin-left:auto; }
+#sidebarToggle { display:none; }
+@media(max-width:992px){ #sidebarToggle { display:inline-flex !important; order:1; margin-left:5px; } }
+
+.card { border:none; border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,.08); }
+.card h4 { font-family:"Segoe UI",sans-serif; font-weight:600; font-size:1.125rem; color:#0d3a66; }
+.table thead th { background:#dbe9ff; font-weight:900; font-family:"Segoe UI",sans-serif; font-size:0.9rem; color:#0d3a66; }
+.table-hover tbody tr:hover { background-color:#e6f0ff; transition: background-color .2s; }
+.btn-primary, .btn-outline-primary { border-radius:8px; font-weight:500; font-size:0.875rem; display:flex; align-items:center; justify-content:center; gap:4px; padding:0.375rem 0.75rem; }
+.form-control, .form-select { border-radius:8px; font-size:0.875rem; }
+.modal-content { border-radius:14px; box-shadow:0 6px 20px rgba(0,0,0,.15); font-family:"Segoe UI",sans-serif; }
+.modal-header { background:#f8f9fb; border-bottom:1px solid #e5e5e5; font-weight:600; font-size:1rem; }
+.alert { border-radius:8px; font-size:0.875rem; animation:pop .3s ease; }
+@keyframes pop { from {transform:scale(.95); opacity:0;} to {transform:scale(1); opacity:1;} }
+.btn-action { transition: transform .2s; }
+.btn-action:hover { transform:scale(1.05); }
+.pagination { justify-content:flex-end; }
+
+#error-message { color:red; font-size:0.85rem; margin-top:5px; display:none; }
+
+#btn-refresh, #btn-new { 
+  background:#fff; 
+  color:#0d6efd; 
+  border:1px solid #0d6efd; 
+  display:flex; 
+  align-items:center; 
+  gap:4px; 
+  font-weight:500; 
+  padding:0.375rem 0.75rem; 
+  border-radius:8px; 
+}
+#btn-refresh:hover, #btn-new:hover { background:#0d6efd; color:#fff; }
+</style>
+</head>
+<body>
+
+<div id="sidebar"></div>
+<div id="sidebar-overlay"></div>
+
+<div id="main-content">
+<nav class="navbar px-3 d-flex justify-content-between align-items-center">
+  <span class="navbar-brand fw-bold">Customers</span>
+  <div id="top-actions">
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#customerModal" id="btn-new">
+      <i class="bi bi-plus-circle"></i> New
+    </button>
+    <button class="btn btn-outline-primary" id="btn-refresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+    <button class="btn btn-outline-primary" id="sidebarToggle"><i class="bi bi-list"></i></button>
+  </div>
+</nav>
+
+<main class="container py-4">
+  <div id="alert-placeholder"></div>
+  <div class="card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h4 class="fw-bold mb-0">Customer List</h4>
+    </div>
+    <div class="d-flex justify-content-end mb-3 gap-2 flex-wrap">
+      <input type="text" id="searchInput" class="form-control" placeholder="Search by Name" style="width:200px;">
+      <select id="rowsPerPage" class="form-select" style="width:100px;">
+  <option value="10" selected>10</option>
+  <option value="50">50</option>
+  <option value="100">100</option>
+  <option value="250">250</option>
+  <option value="500">500</option>
+  <option value="750">750</option>
+  <option value="1000">1000</option>
+</select>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Name</th>
+            <th>Phone</th>
+            <th>Address</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="customers-tbody"></tbody>
+      </table>
+    </div>
+    <nav><ul class="pagination" id="pagination"></ul></nav>
+  </div>
+</main>
+</div>
+
+<!-- Customer Modal -->
+<div class="modal fade" id="customerModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <form id="customerForm" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalTitle">New Customer</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="customerId">
+        <div class="mb-3">
+          <label class="form-label">Customer Name</label>
+          <input type="text" id="customerName" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Phone (11 digits)</label>
+          <input type="text" id="phone" maxlength="11" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Address</label>
+          <input type="text" id="address" class="form-control" required>
+        </div>
+        <!-- NEW: Walk-in checkbox -->
+        <div class="mb-3 form-check">
+          <input type="checkbox" class="form-check-input" id="isWalkin">
+          <label class="form-check-label" for="isWalkin">Walk-in Customer</label>
+        </div>
+        <div id="error-message">Please fill all fields</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i> Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="assests/config.js"></script>
+
+<script>
+/** ✅ SAFE URL BUILDER (double-slash issue fix) */
+function api(path){
+  const base = (typeof API_BASE !== "undefined" ? API_BASE : "http://127.0.0.1:8000");
+  return `${base.replace(/\/+$/,'')}/${String(path).replace(/^\/+/,'')}`;
+}
+
+const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+if (!permissions.includes("customers_view")) {
+  window.location.href = "unauthorized.html";
+}
+
+// Function to set active link based on current page
+function setActiveSidebarLink() {
+  // Get current page filename
+  const currentPage = window.location.pathname.split('/').pop();
+  
+  const navLinks = document.querySelectorAll('#sidebar .nav-link');
+  
+  navLinks.forEach(link => {
+    const linkHref = link.getAttribute('href');
+    
+    // Check if current page matches link href
+    if (linkHref === currentPage) {
+      link.classList.add('active');
+    } else {
+      link.classList.remove('active');
+    }
+  });
+}
+
+// Use this code after sidebar is loaded
+fetch('sidebar.html')
+  .then(response => response.text())
+  .then(data => {
+    document.getElementById('sidebar').innerHTML = data;
+    
+    // Set active link after sidebar is loaded
+    setTimeout(setActiveSidebarLink, 100);
+  })
+  .catch(error => {
+    console.error('Sidebar load error:', error);
+  });
+
+// Second fetch for sidebar (permissions) – could be merged but kept as is
+fetch('sidebar.html')
+  .then(response => response.text())
+  .then(data => {
+    document.getElementById('sidebar').innerHTML = data;
+
+    const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+    document.querySelectorAll("#sidebar [data-permission]").forEach(item => {
+      const requiredPermission = item.getAttribute("data-permission");
+      if (!permissions.includes(requiredPermission)) item.style.display = "none";
+    });
+  })
+  .catch(error => console.error('Sidebar load error:', error));
+
+// Sidebar toggle
+const sidebar=document.getElementById("sidebar");
+const sidebarToggle=document.getElementById("sidebarToggle");
+const sidebarOverlay=document.getElementById("sidebar-overlay");
+sidebarToggle.onclick=()=> sidebar.classList.toggle("show");
+sidebarOverlay.onclick=()=> sidebar.classList.remove("show");
+
+// Customers JS
+let customersData=[],currentPage=1;
+const tbody=document.getElementById("customers-tbody");
+const customerForm=document.getElementById("customerForm");
+const customerModal=new bootstrap.Modal(document.getElementById("customerModal"));
+const alertPlaceholder=document.getElementById("alert-placeholder");
+const errorMessage=document.getElementById("error-message");
+
+function showAlert(msg,type="success",timeout=3000){
+  const wrap=document.createElement("div");
+  wrap.innerHTML=`<div class="alert alert-${type} alert-dismissible fade show">${msg}<button class="btn-close" data-bs-dismiss="alert"></button></div>`;
+  alertPlaceholder.append(wrap);
+  if(timeout) setTimeout(()=>wrap.remove(),timeout);
+}
+
+function escapeHtml(txt){
+  return txt?.replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m]))||"";
+}
+
+// Fetch customers
+async function fetchCustomers(){
+  try{
+    const res = await fetch(api("customers/"));
+    if(!res.ok){
+      showAlert("Failed to load customers","danger");
+      return;
+    }
+    customersData = await res.json();
+    renderCustomers();
+  }catch(err){
+    showAlert("Failed to load customers","danger");
+  }
+}
+
+function renderCustomers(){
+  const filter=document.getElementById("searchInput").value.toLowerCase();
+  const rows=parseInt(document.getElementById("rowsPerPage").value);
+
+  const filtered=customersData.filter(c=> (c.name||"").toLowerCase().includes(filter));
+  const totalPages=Math.ceil(filtered.length/rows);
+
+  if(currentPage>totalPages) currentPage=totalPages||1;
+  const start=(currentPage-1)*rows;
+
+  tbody.innerHTML="";
+  filtered.slice(start,start+rows).forEach((c,i)=>{
+    tbody.innerHTML+=`
+      <tr>
+        <td>${start+i+1}</td>
+        <td>${escapeHtml(c.name)}</td>
+        <td>${escapeHtml(c.phone||"-")}</td>
+        <td>${escapeHtml(c.address||"-")}</td>
+        <td class="d-flex gap-1">
+          <button class="btn btn-sm btn-outline-primary btn-action" onclick="editCustomer(${c.id})">
+            <i class="bi bi-pencil"></i> Edit
+          </button>
+        </td>
+      </tr>`;
+  });
+
+  renderPagination(totalPages);
+}
+
+function renderPagination(total){
+  const p=document.getElementById("pagination");
+  p.innerHTML="";
+  for(let i=1;i<=total;i++){
+    const li=document.createElement("li");
+    li.className=`page-item ${i===currentPage?'active':''}`;
+    li.innerHTML=`<a href="#" class="page-link">${i}</a>`;
+    li.querySelector("a").addEventListener("click",e=>{
+      e.preventDefault();
+      currentPage=i;
+      renderCustomers();
+    });
+    p.appendChild(li);
+  }
+}
+
+// Edit customer
+async function editCustomer(id){
+  try{
+    const res = await fetch(api(`customers/${id}`));
+    if(!res.ok){
+      showAlert("Customer load failed","danger");
+      return;
+    }
+    const c = await res.json();
+
+    document.getElementById("customerId").value = c.id;
+    document.getElementById("customerName").value = c.name || "";
+    document.getElementById("phone").value = c.phone || "";
+    document.getElementById("address").value = c.address || "";
+    // NEW: Set checkbox based on customer's is_walkin value
+    document.getElementById("isWalkin").checked = c.is_walkin || false;
+
+    document.getElementById("modalTitle").textContent="Edit Customer";
+    errorMessage.style.display="none";
+    customerModal.show();
+  }catch(err){
+    showAlert("Network error while loading customer","danger");
+  }
+}
+
+// Create/Update submit
+customerForm.onsubmit = async (e)=>{
+  e.preventDefault();
+
+  const fields=["customerName","phone","address"];
+  let emptyField=null;
+  fields.forEach(f=>{
+    if(!document.getElementById(f).value.trim() && !emptyField){
+      emptyField=document.getElementById(f);
+    }
+  });
+
+  if(emptyField){
+    errorMessage.style.display="block";
+    emptyField.focus();
+    return;
+  }
+  errorMessage.style.display="none";
+
+  const id = document.getElementById("customerId").value.trim();
+
+  const data = {
+    name: document.getElementById("customerName").value.trim(),
+    phone: document.getElementById("phone").value.trim(),
+    address: document.getElementById("address").value.trim(),
+    // NEW: Include walk-in status
+    is_walkin: document.getElementById("isWalkin").checked
+  };
+
+  const method = id ? "PUT" : "POST";
+  const url = id ? api(`customers/${id}`) : api("customers/");
+
+  try{
+    const res = await fetch(url,{
+      method,
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify(data)
+    });
+
+    if(!res.ok){
+      let msg = "Error saving customer";
+      try{
+        const errData = await res.json();
+        msg = errData.detail || msg;
+      }catch(_){}
+      showAlert(msg,"danger");
+      return;
+    }
+
+    showAlert(id ? "Customer updated successfully" : "Customer added successfully");
+    customerModal.hide();
+    customerForm.reset();
+    document.getElementById("customerId").value="";
+    fetchCustomers();
+
+  }catch(err){
+    showAlert("Network error. Please try again.","danger");
+  }
+};
+
+// Enter navigation (updated to include checkbox if needed, but checkbox doesn't need Enter)
+const modalFields=["customerName","phone","address"];
+modalFields.forEach((id,i)=>{
+  document.getElementById(id).addEventListener("keydown", e=>{
+    if(e.key==="Enter"){
+      e.preventDefault();
+      const nextIndex=i+1;
+      if(nextIndex<modalFields.length) document.getElementById(modalFields[nextIndex]).focus();
+      else customerForm.requestSubmit();
+    }
+  });
+});
+
+// Other handlers
+document.getElementById("searchInput").oninput=()=>{ currentPage=1; renderCustomers(); };
+document.getElementById("rowsPerPage").onchange=()=>{ currentPage=1; renderCustomers(); };
+
+document.getElementById("btn-new").onclick=()=>{
+  customerForm.reset();
+  document.getElementById("customerId").value="";
+  document.getElementById("modalTitle").textContent="New Customer";
+  // NEW: Ensure checkbox is unchecked (reset already does this, but explicit is fine)
+  document.getElementById("isWalkin").checked = false;
+  errorMessage.style.display="none";
+};
+
+document.getElementById("phone").addEventListener("input", e=>{
+  e.target.value=e.target.value.replace(/\D/g,'');
+});
+
+document.getElementById("btn-refresh").onclick=fetchCustomers;
+
+// Init
+fetchCustomers();
+</script>
+</body>
+</html>

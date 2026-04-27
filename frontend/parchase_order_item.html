@@ -1,0 +1,2442 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>POS — Purchase Orders</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+<style>
+/* === GLOBAL === */
+body { 
+  background:#f5f6fa; 
+  font-family:"Segoe UI",sans-serif; 
+  overflow-x:hidden; 
+  font-size:14px; 
+  color:#333;
+  margin:0;
+  padding-right: 0 !important;
+}
+
+/* === SIDEBAR === */
+#sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 100vh;
+  background: #0d6efd;
+  color: #fff;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(0);
+  transition: transform .35s ease;
+  overflow: hidden;
+}
+
+#sidebar .sidebar-header {
+  padding: 1rem;
+  font-weight: bold;
+  text-align: center;
+  border-bottom: 1px solid rgba(255,255,255,.2);
+  flex-shrink: 0;
+}
+
+#sidebar .nav-wrapper {
+  flex: 1;
+  overflow-y: auto;
+  padding: .5rem 0;
+}
+
+#sidebar .nav-link {
+  color: #fff;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  font-size: .95rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+#sidebar .nav-link:hover,
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.2);
+ 
+}
+
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.3);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  font-weight: 600;
+  position: relative;
+}
+
+#sidebar .nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 60%;
+  background: white;
+  border-radius: 0 2px 2px 0;
+}
+
+#sidebar .nav-link:hover {
+  background: rgba(255,255,255,.2);
+  transform: translateX(3px);
+  transition: all 0.2s ease;
+}
+
+@media (max-width: 992px) {
+  #sidebar {
+    transform: translateX(-100%);
+  }
+
+  #sidebar.show {
+    transform: translateX(0);
+  }
+}
+
+#sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.35);
+  z-index: 1040;
+}
+
+#sidebar.show ~ #sidebar-overlay {
+  display: block;
+}
+
+#main-content {
+  margin-left: 240px;
+  transition: margin-left .35s ease;
+}
+
+@media (max-width: 992px) {
+  #main-content {
+    margin-left: 0;
+  }
+}
+
+/* === NAVBAR === */
+.navbar { 
+  background:#fff; 
+  box-shadow:0 2px 6px rgba(0,0,0,.1); 
+  position:sticky; top:0; z-index:1030; 
+  flex-wrap:wrap; 
+  font-family:"Segoe UI",sans-serif; 
+  width: 100%;
+}
+#top-actions { display:flex; align-items:center; gap:8px; margin-left:auto; }
+#sidebarToggle { display:none; }
+@media(max-width:992px){ #sidebarToggle { display:inline-flex !important; order:1; margin-left:5px; } }
+
+/* === CARDS + TABLE === */
+.card { 
+  border:none; 
+  border-radius:10px; 
+  box-shadow:0 4px 12px rgba(0,0,0,.08); 
+  width: 100%;
+  overflow: hidden;
+}
+.card h4 { font-family:"Segoe UI",sans-serif; font-weight:600; font-size:1.125rem; color:#0d3a66; }
+.table thead th { background:#dbe9ff; font-weight:900; font-family:"Segoe UI",sans-serif; font-size:0.9rem; color:#0d3a66; }
+.table-hover tbody tr:hover { background-color:#e6f0ff; transition: background-color .2s; }
+.btn-primary, .btn-danger, .btn-outline-primary { border-radius:8px; font-weight:500; font-size:0.875rem; display:flex; align-items:center; justify-content:center; gap:4px; padding:0.375rem 0.75rem; }
+.form-control, .form-select { border-radius:8px; font-size:0.875rem; }
+.modal-content { border-radius:14px; box-shadow:0 6px 20px rgba(0,0,0,.15); font-family:"Segoe UI",sans-serif; }
+.modal-header { background:#f8f9fb; border-bottom:1px solid #e5e5e5; font-weight:600; font-size:1rem; }
+.alert { border-radius:8px; font-size:0.875rem; animation:pop .3s ease; }
+@keyframes pop { from {transform:scale(.95); opacity:0;} to {transform:scale(1); opacity:1;} }
+.btn-action { transition: transform .2s; }
+.btn-action:hover { transform:scale(1.1); }
+.pagination { justify-content:flex-end; }
+
+/* === BUTTONS === */
+#btn-refresh, #btn-new { background:#fff; color:#0d6efd; border:1px solid #0d6efd; display:flex; align-items:center; gap:4px; font-weight:500; padding:0.375rem 0.75rem; border-radius:8px; }
+#btn-refresh:hover, #btn-new:hover { background:#0d6efd; color:#fff; }
+
+/* === SEARCHABLE DROPDOWN (SAME AS SALES ORDER) === */
+.search-container {
+  position: relative;
+  width: 100%;
+}
+
+.search-input {
+  width: 100%;
+  padding: .45rem .5rem;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  font-size: 0.875rem;
+  box-sizing: border-box;
+}
+
+.search-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  max-height: 300px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  margin-top: 4px;
+  z-index: 9999;
+  display: none;
+  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.12);
+  width: 100%;
+}
+
+.search-item {
+  padding: .45rem .6rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  border-bottom: 1px solid #f1f5f9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-item:hover {
+  background: #f8f9fa;
+}
+
+.search-item.active {
+  background: #e6f0ff;
+  color: #0d6efd;
+}
+
+/* === PRODUCT SEARCH STYLES (EXACTLY LIKE SALES ORDER) === */
+.product-search-container {
+  position: relative;
+  width: 100%;
+  
+}
+
+.product-search-input {
+  width: 100%;
+  padding: .45rem .5rem;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  font-size: 0.875rem;
+  box-sizing: border-box;
+}
+
+.product-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  max-height: 300px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  margin-top: 4px;
+  z-index: 9999;
+  display: none;
+  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.12);
+  width: 100%;
+}
+
+.product-item {
+  padding: .45rem .6rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  border-bottom: 1px solid #f1f5f9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 50px;
+}
+
+.product-item:hover {
+  background: #f8f9fa;
+}
+
+.product-item.active {
+  background: #e6f0ff;
+  color: #0d6efd;
+}
+
+.product-item .product-name {
+  font-weight: 600;
+  color: #212529;
+  font-size: 12px;
+  line-height: 1.2;
+  margin-bottom: 2px;
+}
+
+.product-item .product-details {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  color: #6c757d;
+  margin-top: 2px;
+}
+
+.product-item .product-price {
+  color: #198754;
+  font-weight: 600;
+  background: #f0f9ff;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+/* === UNIT SEARCH STYLES === */
+.unit-search-container {
+  position: relative;
+  width: 100%;
+}
+
+.unit-search-input {
+  width: 100%;
+  padding: .45rem .5rem;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  font-size: 0.875rem;
+  box-sizing: border-box;
+}
+
+.unit-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  max-height: 300px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  margin-top: 4px;
+  z-index: 9999;
+  display: none;
+  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.12);
+  width: 100%;
+}
+
+.unit-item {
+  padding: .45rem .6rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  border-bottom: 1px solid #f1f5f9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.unit-item:hover {
+  background: #f1f5f9;
+}
+
+.unit-item.active {
+  background: #e6f0ff;
+  color: #0d6efd;
+}
+
+/* === DATE INPUT STYLES === */
+.date-input { 
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.date-input .form-control { 
+  padding-right: 40px;
+  text-align: center;
+  letter-spacing: 1px;
+}
+.date-input::after {
+  content: "DD/MM/YYYY";
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #6c757d;
+  font-size: 11px;
+  pointer-events: none;
+  background: white;
+  padding: 0 5px;
+}
+.date-input.focused::after {
+  display: none;
+}
+
+/* === TABLE RESPONSIVE === */
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: 1rem;
+}
+
+.table-responsive table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+/* Column widths for better control */
+.table-responsive table thead th:nth-child(1),
+.table-responsive table tbody td:nth-child(1) {
+  width: 35% !important;
+  min-width: 200px;
+  max-width: 35%;
+}
+
+.table-responsive table thead th:nth-child(2),
+.table-responsive table tbody td:nth-child(2) {
+  width: 12% !important;
+  min-width: 100px;
+  max-width: 12%;
+}
+
+.table-responsive table thead th:nth-child(3),
+.table-responsive table tbody td:nth-child(3) {
+  width: 12% !important;
+  min-width: 100px;
+  max-width: 12%;
+}
+
+.table-responsive table thead th:nth-child(4),
+.table-responsive table tbody td:nth-child(4) {
+  width: 10% !important;
+  min-width: 80px;
+  max-width: 10%;
+}
+
+.table-responsive table thead th:nth-child(5),
+.table-responsive table tbody td:nth-child(5) {
+  width: 12% !important;
+  min-width: 100px;
+  max-width: 12%;
+}
+
+.table-responsive table thead th:nth-child(6),
+.table-responsive table tbody td:nth-child(6) {
+  width: 12% !important;
+  min-width: 100px;
+  max-width: 12%;
+}
+
+.table-responsive table thead th:nth-child(7),
+.table-responsive table tbody td:nth-child(7) {
+  width: 7% !important;
+  min-width: 70px;
+  max-width: 7%;
+}
+
+.table-responsive table .form-control {
+  max-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* === LOADER OVERLAY === */
+#overlayLoader{ position:fixed; inset:0; background:rgba(255,255,255,0.65); display:none; align-items:center; justify-content:center; z-index:9999; }
+
+/* === MODAL ERROR MESSAGE === */
+#error-message { color:red; font-size:0.85rem; margin-top:5px; display:none; }
+
+/* === SUCCESS MODAL === */
+#successModal .modal-content { border-radius:14px; }
+#successModal .modal-body { text-align:center; padding:2rem; }
+#successModal .bi-check-circle { font-size:3rem; color:#198754; margin-bottom:1rem; }
+
+/* === PDF EXPORT STYLES === */
+.pdf-export .modal-header,
+.pdf-export .modal-footer,
+.pdf-export .btn,
+.pdf-export .action-column {
+  display: none !important;
+}
+
+.pdf-export .modal-content {
+  box-shadow: none;
+  border: 1px solid #ddd;
+}
+
+/* === COMPANY HEADER FOR PDF === */
+.company-header {
+  text-align: center;
+  margin-bottom: 20px;
+  padding-bottom: 15px;
+  border-bottom: 2px solid #0d6efd;
+}
+
+.company-name {
+  font-size: 24px;
+  font-weight: bold;
+  color: #0d3a66;
+  margin-bottom: 5px;
+}
+
+.company-details {
+  font-size: 14px;
+  color: #666;
+  line-height: 1.4;
+}
+
+.company-details span {
+  display: inline-block;
+  margin: 0 10px;
+}
+
+/* === QUANTITY VALIDATION === */
+.invalid-qty {
+  border-color: #dc3545 !important;
+  background-color: #fff5f5 !important;
+}
+
+.invalid-qty:focus {
+  box-shadow: 0 0 0 0.25rem rgba(220, 53, 69, 0.25) !important;
+}
+
+.qty-error {
+  color: #dc3545;
+  font-size: 0.75rem;
+  margin-top: 2px;
+  display: none;
+}
+
+/* === AUTO-FILL ANIMATION === */
+.auto-fill-animation {
+  animation: autoFillPulse 0.5s ease;
+}
+
+@keyframes autoFillPulse {
+  0% { background-color: #f0f9ff; }
+  50% { background-color: #e6f7ff; }
+  100% { background-color: white; }
+}
+
+.product-details-fetched {
+  border-color: #198754 !important;
+  background-color: #f8fff9 !important;
+}
+
+/* === RESPONSIVE ADJUSTMENTS === */
+@media (max-width: 1200px) {
+  .table-responsive table thead th:nth-child(1),
+  .table-responsive table tbody td:nth-child(1) {
+    width: 30% !important;
+    min-width: 180px;
+  }
+  
+  .table-responsive table thead th:nth-child(7),
+  .table-responsive table tbody td:nth-child(7) {
+    width: 8% !important;
+    min-width: 60px;
+  }
+}
+
+@media (max-width: 992px) {
+  .table-responsive table thead th,
+  .table-responsive table tbody td {
+    font-size: 0.8rem !important;
+    padding: 0.5rem 0.3rem !important;
+  }
+  
+  .table-responsive table .form-control {
+    font-size: 0.8rem !important;
+    padding: 0.3rem 0.4rem !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .table-responsive {
+    border: 0;
+  }
+  
+  .table-responsive table {
+    display: block;
+  }
+  
+  .table-responsive thead {
+    display: none;
+  }
+  
+  .table-responsive tbody tr {
+    display: block;
+    margin-bottom: 1rem;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 0.5rem;
+  }
+  
+  .table-responsive tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem !important;
+    border: none;
+    border-bottom: 1px solid #f1f1f1;
+  }
+  
+  .table-responsive tbody td:before {
+    content: attr(data-label);
+    font-weight: bold;
+    width: 40%;
+    text-align: left;
+  }
+  
+  .table-responsive tbody td:last-child {
+    border-bottom: 0;
+    justify-content: flex-end;
+  }
+  
+  .table-responsive table thead th,
+  .table-responsive table tbody td {
+    width: 100% !important;
+    min-width: auto !important;
+    max-width: none !important;
+  }
+}
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div id="sidebar"></div>
+<div id="sidebar-overlay"></div>
+
+<!-- Main Content -->
+<div id="main-content">
+<nav class="navbar px-3 d-flex justify-content-between align-items-center">
+  <span class="navbar-brand fw-bold">Purchase Orders</span>
+  <div id="top-actions">
+    <button class="btn btn-outline-primary" id="btn-new"><i class="bi bi-plus-circle"></i> New</button>
+    <button class="btn btn-outline-primary" id="btn-refresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+    <button class="btn btn-outline-primary" id="sidebarToggle"><i class="bi bi-list"></i></button>
+  </div>
+</nav>
+
+<main class="container py-4">
+  <div id="alert-placeholder"></div>
+  
+  <!-- Create Purchase Order Card -->
+  <div class="card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h4 class="fw-bold mb-0">Create Purchase Order</h4>
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-6">
+        <label for="supplierSearch" class="form-label">Supplier <span class="text-danger">*</span></label>
+        <div class="search-container">
+          <input id="supplierSearch" placeholder="Type to search supplier..." autocomplete="off" class="form-control search-input" />
+          <div id="supplierOptions" class="search-dropdown" role="listbox" aria-label="Supplier results"></div>
+        </div>
+        <input type="hidden" id="supplier" />
+      </div>
+
+      <div class="col-md-6">
+        <label for="orderDate" class="form-label">Order Date <span class="text-danger">*</span></label>
+        <div class="date-input">
+          <input type="text" id="orderDate" class="form-control" placeholder="DD/MM/YYYY" maxlength="10" />
+        </div>
+      </div>
+    </div>
+
+    <h5 class="mb-2">Purchase Items</h5>
+
+    <!-- Items table -->
+    <div class="table-responsive">
+      <table class="table table-hover align-middle">
+        <thead>
+          <tr>
+            <th style="width:35%">Product <span class="text-danger">*</span></th>
+            <th style="width:12%">Unit <span class="text-danger">*</span></th>
+            <th style="width:12%">Price <span class="text-danger">*</span></th>
+            <th style="width:10%">Qty <span class="text-danger">*</span></th>
+            <th style="width:12%">Discount</th>
+            <th style="width:12%">Total</th>
+            <th style="width:7%">Action</th>
+          </tr>
+        </thead>
+        <tbody id="itemsTableBody"></tbody>
+      </table>
+    </div>
+
+    <div class="d-flex gap-2 mb-3">
+      <button class="btn btn-success" id="addRow"><i class="bi bi-plus"></i> Add Product</button>
+      <button class="btn btn-outline-secondary" id="clearRows"><i class="bi bi-eraser"></i> Clear All Rows</button>
+    </div>
+
+    <div class="row g-2 mb-3">
+      <div class="col-md-3">
+        <label class="form-label">Order Discount (Rs)</label>
+        <input type="number" id="orderDiscount" class="form-control" placeholder="0" min="0"/>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Order Tax (Rs)</label>
+        <input type="number" id="orderTax" class="form-control" placeholder="0" min="0"/>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Payment Method</label>
+        <select id="paymentMethod" class="form-select">
+          <option value="cash">Cash</option>
+          <option value="credit">Credit</option>
+          <option value="debit_card">Debit Card</option>
+          <option value="bank_transfer">Bank Transfer</option>
+          <option value="cheque">Cheque</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Status</label>
+        <select id="orderStatus" class="form-select">
+          <option value="pending">Pending</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="extra_pay">Extra Pay</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row g-2 align-items-end mb-3">
+      <div class="col-md-3">
+        <label class="form-label">Grand Total</label>
+        <div class="input-group">
+          <span class="input-group-text">Rs</span>
+          <input type="text" id="grandTotal" class="form-control text-end fw-bold" readonly value="0.00"/>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Paid Amount</label>
+        <div class="input-group">
+          <span class="input-group-text">Rs</span>
+          <input type="number" id="paidAmount" class="form-control text-end" placeholder="0" min="0" step="0.01"/>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Remaining</label>
+        <div class="input-group">
+          <span class="input-group-text">Rs</span>
+          <input type="text" id="remainingAmount" class="form-control text-end" readonly value="0.00"/>
+        </div>
+      </div>
+      <div class="col-md-3 text-end">
+        <button id="saveOrder" class="btn btn-primary"><i class="bi bi-save me-1"></i> Save Purchase Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Purchase History REMOVED -->
+
+</main>
+</div>
+
+<!-- Modal: Purchase Order Items (view/edit) -->
+<div class="modal fade" id="orderItemsModal" tabindex="-1">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Purchase Order Items — <span id="modalOrderIdTitle"></span></h5>
+        <div class="d-flex gap-2 ms-3">
+          <button id="exportPdfBtn" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-pdf"></i> Export PDF</button>
+          <button id="exportExcelBtn" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-excel"></i> Export Excel</button>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="d-flex gap-2 mb-2">
+          <button class="btn btn-success" id="modalAddItem"><i class="bi bi-plus"></i> Add Item</button>
+          <div class="ms-auto d-flex gap-2 align-items-center">
+            <label class="mb-0 me-1">Order Discount (Rs)</label>
+            <input id="modalOrderDiscount" class="form-control form-control-sm" placeholder="0" type="number" min="0"/>
+            <label class="mb-0 ms-3 me-1">Order Tax (Rs)</label>
+            <input id="modalOrderTax" class="form-control form-control-sm" placeholder="0" type="number" min="0"/>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Product</th>
+                <th>Unit</th>
+                <th>Qty</th>
+                <th>Unit Price</th>
+                <th>Total Price</th>
+                <th class="action-column">Action</th>
+              </tr>
+            </thead>
+            <tbody id="modalItemsBody"></tbody>
+          </table>
+        </div>
+
+        <div class="text-end fw-bold fs-5 mt-3">
+          Grand Total: <input type="number" id="modalGrandTotal" class="form-control d-inline-block w-auto text-end" readonly />
+          &nbsp;|&nbsp; Paid: <input type="number" id="modalPaid" class="form-control d-inline-block w-auto text-end" placeholder="0" />
+          &nbsp;|&nbsp; Remaining: <input type="number" id="modalRemaining" class="form-control d-inline-block w-auto text-end" readonly />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="savePaymentBtn" class="btn btn-primary"><i class="bi bi-credit-card"></i> Save Payment</button>
+        <button id="updateOrderBtn" class="btn btn-success"><i class="bi bi-save"></i> Update Order</button>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Product missing -->
+<div class="modal fade" id="productWarningModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-body text-center p-4">
+        <h5 class="mb-3 text-warning"><i class="bi bi-exclamation-triangle"></i> Product Missing</h5>
+        <p id="productWarningText">Purchase saved successfully. Please update your product in Product Page.</p>
+        <div class="mt-3">
+          <button class="btn btn-primary" data-bs-dismiss="modal">OK</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Success Modal -->
+<div class="modal fade" id="successModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-body text-center p-4">
+        <i class="bi bi-check-circle"></i>
+        <h5 class="mb-3">Page Loaded Successfully</h5>
+        <p>Purchase Orders page is ready to use.</p>
+        <div class="mt-3">
+          <button class="btn btn-primary" data-bs-dismiss="modal">OK</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- overlay loader -->
+<div id="overlayLoader"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.9.3/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="assests/config.js"></script>
+<script>
+const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+if (!permissions.includes("purchase_view")) {
+    window.location.href = "unauthorized.html";
+}
+
+// Function to set active link based on current page
+function setActiveSidebarLink() {
+  const currentPage = window.location.pathname.split('/').pop();
+  const navLinks = document.querySelectorAll('#sidebar .nav-link');
+  
+  navLinks.forEach(link => {
+    const linkHref = link.getAttribute('href');
+    if (linkHref === currentPage) {
+      link.classList.add('active');
+    } else {
+      link.classList.remove('active');
+    }
+  });
+}
+
+fetch('sidebar.html')
+    .then(response => response.text())
+    .then(data => {
+        document.getElementById('sidebar').innerHTML = data;
+
+        const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+        document.querySelectorAll("#sidebar [data-permission]").forEach(item => {
+            const requiredPermission = item.getAttribute("data-permission");
+            if (!permissions.includes(requiredPermission)) {
+                item.style.display = "none";
+            }
+        });
+        
+        setTimeout(setActiveSidebarLink, 100);
+    })
+    .catch(error => console.error('Sidebar load error:', error));   
+    
+// --- Sidebar toggle ---
+const sidebar = document.getElementById("sidebar");
+const sidebarToggle = document.getElementById("sidebarToggle");
+const sidebarOverlay = document.getElementById("sidebar-overlay");
+sidebarToggle.onclick = () => sidebar.classList.toggle("show");
+sidebarOverlay.onclick = () => sidebar.classList.remove("show");
+
+// --- Purchase Orders JS ---
+let suppliers = [], products = [], units = [], orders = [], payments = [], company = null;
+let currentModalOrderId = null;
+const alertPlaceholder = document.getElementById("alert-placeholder");
+
+// --- Alerts ---
+function showAlert(msg, type = "success", timeout = 3000) {
+  const wrap = document.createElement("div");
+  wrap.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show">${msg}<button class="btn-close" data-bs-dismiss="alert"></button></div>`;
+  alertPlaceholder.append(wrap);
+  if (timeout) setTimeout(() => wrap.remove(), timeout);
+}
+
+// --- Loading ---
+function setLoading(show) {
+  document.getElementById('overlayLoader').style.display = show ? 'flex' : 'none';
+}
+
+// --- Utilities ---
+function q(selector, el = document) { return el.querySelector(selector); }
+function qAll(selector, el = document) { return Array.from(el.querySelectorAll(selector)); }
+function toNum(v, fallback = 0) { const n = Number(v); return isNaN(n) ? fallback : n; }
+function escapeHtml(s = '') { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+// --- Date Formatting Functions ---
+function formatDateToDDMMYYYY(dateString) {
+  if (!dateString) return '';
+  try {
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) {
+      if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateString)) {
+        return dateString;
+      }
+      return '';
+    }
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = date.getFullYear();
+    return `${day}/${month}/${year}`;
+  } catch (e) {
+    return '';
+  }
+}
+
+function formatDateToYYYYMMDD(dateString) {
+  if (!dateString) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+    return dateString;
+  }
+  
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateString)) {
+    const parts = dateString.split('/');
+    return `${parts[2]}-${parts[1]}-${parts[0]}`;
+  }
+  
+  try {
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return '';
+    return date.toISOString().split('T')[0];
+  } catch (e) {
+    return '';
+  }
+}
+
+function autoFormatDateInput(input) {
+  let value = input.value.replace(/\D/g, '');
+  
+  if (value.length > 2 && value.length <= 4) {
+    value = value.substring(0, 2) + '/' + value.substring(2);
+  } else if (value.length > 4) {
+    value = value.substring(0, 2) + '/' + value.substring(2, 4) + '/' + value.substring(4, 8);
+  }
+  
+  input.value = value;
+}
+
+function setupDateInput() {
+  const dateInput = document.getElementById('orderDate');
+  if (!dateInput) return;
+  
+  const today = new Date();
+  const day = String(today.getDate()).padStart(2, '0');
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const year = today.getFullYear();
+  dateInput.value = `${day}/${month}/${year}`;
+  
+  const dateInputWrapper = dateInput.parentElement;
+  
+  dateInput.addEventListener('input', function(e) {
+    autoFormatDateInput(this);
+  });
+  
+  dateInput.addEventListener('keydown', function(e) {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab', 'Delete', 'Backspace'].includes(e.key)) {
+      return;
+    }
+    
+    if (!/[\d/]/.test(e.key) && e.key.length === 1) {
+      e.preventDefault();
+    }
+  });
+  
+  dateInput.addEventListener('focus', function() {
+    dateInputWrapper.classList.add('focused');
+    this.select();
+  });
+  
+  dateInput.addEventListener('blur', function() {
+    dateInputWrapper.classList.remove('focused');
+    
+    const value = this.value.trim();
+    if (!value) return;
+    
+    if (!/^\d{2}\/\d{2}\/\d{4}$/.test(value)) {
+      showAlert('Please enter date in DD/MM/YYYY format', 'warning');
+      this.focus();
+      return;
+    }
+    
+    const parts = value.split('/');
+    const day = parseInt(parts[0], 10);
+    const month = parseInt(parts[1], 10);
+    const year = parseInt(parts[2], 10);
+    
+    if (day < 1 || day > 31 || month < 1 || month > 12 || year < 1900 || year > 2100) {
+      showAlert('Please enter a valid date', 'warning');
+      this.focus();
+      return;
+    }
+  });
+}
+
+// --- Searchable Supplier ---
+function renderSupplierOptions(list) {
+  const container = document.getElementById('supplierOptions');
+  container.innerHTML = '';
+  (list || []).forEach(s => {
+    const div = document.createElement('div');
+    div.className = 'search-item';
+    div.tabIndex = 0;
+    div.dataset.id = s.id;
+    div.textContent = s.name || s.title || `#${s.id}`;
+    container.appendChild(div);
+  });
+  container.style.display = (list || []).length ? 'block' : 'none';
+}
+
+function wireSupplierSearch() {
+  const input = document.getElementById('supplierSearch');
+  const hidden = document.getElementById('supplier');
+  const opts = document.getElementById('supplierOptions');
+
+  input.addEventListener('input', function() {
+    const q = (this.value || '').trim().toLowerCase();
+    const filtered = suppliers.filter(s => (s.name || '').toLowerCase().includes(q) || String(s.id).includes(q));
+    renderSupplierOptions(filtered);
+  });
+
+  opts.addEventListener('click', function(e) {
+    const opt = e.target.closest('.search-item');
+    if (!opt) return;
+    input.value = opt.textContent;
+    hidden.value = opt.dataset.id;
+    opts.style.display = 'none';
+    setTimeout(() => document.getElementById('orderDate').focus(), 10);
+  });
+
+  input.addEventListener('keydown', function(e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const visible = Array.from(opts.querySelectorAll('.search-item'));
+      if (!visible.length) return;
+      let idx = visible.findIndex(n => n.classList.contains('active'));
+      if (idx === -1) idx = 0;
+      visible.forEach(n => n.classList.remove('active'));
+      if (e.key === 'ArrowDown') idx = Math.min(visible.length - 1, idx + 1);
+      else idx = Math.max(0, idx - 1);
+      visible[idx].classList.add('active');
+      visible[idx].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      e.preventDefault();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const active = opts.querySelector('.search-item.active') || opts.querySelector('.search-item');
+      if (active) {
+        input.value = active.textContent;
+        hidden.value = active.dataset.id;
+        opts.style.display = 'none';
+        e.preventDefault();
+        const firstProductSearch = document.querySelector('.product-search-input');
+        if (firstProductSearch) {
+          setTimeout(() => firstProductSearch.focus(), 10);
+        }
+      } else if (this.value.trim() && suppliers.length > 0) {
+        const firstSupplier = suppliers[0];
+        input.value = firstSupplier.name || firstSupplier.title || `#${firstSupplier.id}`;
+        hidden.value = firstSupplier.id;
+        opts.style.display = 'none';
+        e.preventDefault();
+        const firstProductSearch = document.querySelector('.product-search-input');
+        if (firstProductSearch) {
+          setTimeout(() => firstProductSearch.focus(), 10);
+        }
+      }
+    } else if (e.key === 'Escape') {
+      opts.style.display = 'none';
+    }
+    else if (e.key === 'F1') {
+      e.preventDefault();
+      opts.style.display = 'none';
+      setTimeout(() => {
+        document.getElementById('orderDiscount').focus();
+        document.getElementById('orderDiscount').select();
+      }, 10);
+    }
+  });
+
+  document.addEventListener('click', function(ev) {
+    if (!input.contains(ev.target) && !opts.contains(ev.target)) opts.style.display = 'none';
+  });
+}
+
+// --- Product/Unit Options ---
+function createProductOptionsHTML(selected = '') {
+  return (products || []).map(p => ({ 
+    id: p.id, 
+    label: p.name || p.title || `#${p.id}`,
+    unit_id: p.unit_id,
+    purchase_price: p.purchase_price || p.price || 0,
+    selected: (p.id == selected) 
+  }));
+}
+
+function createUnitOptionsHTML(selected = '') {
+  return (units || []).map(u => ({ id: u.id, label: u.name || u.title || `#${u.id}`, selected: (u.id == selected) }));
+}
+
+// --- Fetch Product Details (Unit and Purchase Price) ---
+async function fetchProductDetails(productId) {
+  try {
+    const response = await fetch(`${API_BASE}products/${productId}`);
+    if (!response.ok) return null;
+    
+    const product = await response.json();
+    return {
+      unit_id: product.unit_id || null,
+      purchase_price: product.purchase_price || product.price || 0,
+      unit_name: units.find(u => u.id == product.unit_id)?.name || ''
+    };
+  } catch (error) {
+    console.error('Error fetching product details:', error);
+    return null;
+  }
+}
+
+// --- PRODUCT SEARCH (EXACTLY LIKE SALES ORDER) ---
+function setupProductSearch(inputElement, optionsContainer, hiddenInput) {
+  let currentActiveIndex = -1;
+  
+  function renderProductOptions(filter = '') {
+    optionsContainer.innerHTML = '';
+    currentActiveIndex = -1;
+    
+    const lower = (filter || '').toLowerCase();
+    const filteredProducts = createProductOptionsHTML().filter(p => 
+      p.label.toLowerCase().includes(lower) || String(p.id).includes(filter)
+    );
+    
+    if (filteredProducts.length === 0) {
+      const noResult = document.createElement('div');
+      noResult.className = 'product-item';
+      noResult.textContent = 'No products found';
+      optionsContainer.appendChild(noResult);
+      optionsContainer.style.display = 'block';
+      optionsContainer.style.zIndex = '9999';
+      
+      return;
+    }
+    
+    filteredProducts.slice(0, 100).forEach((product, index) => {
+      const option = document.createElement('div');
+      option.className = 'product-item';
+      option.dataset.id = product.id;
+      option.dataset.unitId = product.unit_id || '';
+      option.dataset.price = product.purchase_price || 0;
+      option.dataset.index = index;
+      
+      const nameDiv = document.createElement('div');
+      nameDiv.className = 'product-name';
+      nameDiv.textContent = product.label;
+      
+      const detailsDiv = document.createElement('div');
+      detailsDiv.className = 'product-details';
+      
+      const priceSpan = document.createElement('span');
+      priceSpan.className = 'product-price';
+      priceSpan.textContent = `₹${(product.purchase_price || 0).toFixed(2)}`;
+      
+      detailsDiv.appendChild(priceSpan);
+      
+      option.appendChild(nameDiv);
+      option.appendChild(detailsDiv);
+      
+      optionsContainer.appendChild(option);
+    });
+    
+    optionsContainer.style.display = 'block';
+    optionsContainer.style.zIndex = '9999';
+  }
+  
+  inputElement.addEventListener('input', function() {
+    renderProductOptions(this.value);
+  });
+  
+  inputElement.addEventListener('focus', function() {
+    if (this.value.trim() === '') {
+      renderProductOptions('');
+    } else {
+      renderProductOptions(this.value);
+    }
+  });
+  
+  optionsContainer.addEventListener('click', async function(e) {
+    const option = e.target.closest('.product-item');
+    if (!option || !option.dataset.id) return;
+    
+    inputElement.value = option.querySelector('.product-name').textContent;
+    hiddenInput.value = option.dataset.id;
+    optionsContainer.style.display = 'none';
+    
+    const row = inputElement.closest('tr');
+    if (row) {
+      const unitHidden = row.querySelector('.unitSelect');
+      const unitSearch = row.querySelector('.unit-search-input');
+      const priceEl = row.querySelector('.price');
+      const qtyEl = row.querySelector('.qty');
+      
+      let unitName = '';
+      let purchasePrice = 0;
+      
+      if (option.dataset.unitId) {
+        const unit = units.find(u => u.id == option.dataset.unitId);
+        if (unit) {
+          unitName = unit.name || unit.title || '';
+        }
+        purchasePrice = option.dataset.price || 0;
+      } else {
+        const productDetails = await fetchProductDetails(option.dataset.id);
+        if (productDetails) {
+          unitName = productDetails.unit_name || '';
+          purchasePrice = productDetails.purchase_price || 0;
+        }
+      }
+      
+      if (unitHidden && unitSearch) {
+        if (option.dataset.unitId) {
+          unitHidden.value = option.dataset.unitId;
+        }
+        unitSearch.value = unitName;
+        unitSearch.classList.add('product-details-fetched', 'auto-fill-animation');
+        setTimeout(() => unitSearch.classList.remove('auto-fill-animation'), 500);
+      }
+      
+      if (priceEl) {
+        priceEl.value = purchasePrice;
+        priceEl.classList.add('product-details-fetched', 'auto-fill-animation');
+        setTimeout(() => priceEl.classList.remove('auto-fill-animation'), 500);
+      }
+      
+     if (priceEl) {  // Yahan qtyEl ki jagah priceEl likho
+  setTimeout(() => {
+    priceEl.focus();
+    priceEl.select();
+  }, 10);
+}
+    }
+  });
+  
+  inputElement.addEventListener('keydown', function(e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const options = Array.from(optionsContainer.querySelectorAll('.product-item'));
+      if (options.length === 0) return;
+      
+      options.forEach(opt => opt.classList.remove('active'));
+      
+      if (e.key === 'ArrowDown') {
+        currentActiveIndex = (currentActiveIndex + 1) % options.length;
+      } else {
+        currentActiveIndex = (currentActiveIndex - 1 + options.length) % options.length;
+      }
+      
+      options[currentActiveIndex].classList.add('active');
+      options[currentActiveIndex].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const options = Array.from(optionsContainer.querySelectorAll('.product-item'));
+      
+      if (options.length > 0) {
+        let selectedOption;
+        
+        if (currentActiveIndex >= 0 && currentActiveIndex < options.length) {
+          selectedOption = options[currentActiveIndex];
+        } else if (inputElement.value.trim() && options.length > 0) {
+          selectedOption = options[0];
+        }
+        
+        if (selectedOption && selectedOption.dataset.id) {
+          inputElement.value = selectedOption.querySelector('.product-name').textContent;
+          hiddenInput.value = selectedOption.dataset.id;
+          optionsContainer.style.display = 'none';
+          
+          const row = inputElement.closest('tr');
+          if (row) {
+            const unitHidden = row.querySelector('.unitSelect');
+            const unitSearch = row.querySelector('.unit-search-input');
+            const priceEl = row.querySelector('.price');
+            const qtyEl = row.querySelector('.qty');
+            
+            if (selectedOption.dataset.unitId) {
+              const unit = units.find(u => u.id == selectedOption.dataset.unitId);
+              if (unit && unitSearch) {
+                unitSearch.value = unit.name || unit.title || '';
+                unitSearch.classList.add('product-details-fetched', 'auto-fill-animation');
+                setTimeout(() => unitSearch.classList.remove('auto-fill-animation'), 500);
+              }
+              if (unitHidden) {
+                unitHidden.value = selectedOption.dataset.unitId;
+              }
+            }
+            
+            if (priceEl) {
+              priceEl.value = selectedOption.dataset.price || 0;
+              priceEl.classList.add('product-details-fetched', 'auto-fill-animation');
+              setTimeout(() => priceEl.classList.remove('auto-fill-animation'), 500);
+            }
+            
+           if (priceEl) {  // Yahan bhi qtyEl ki jagah priceEl likho
+  setTimeout(() => priceEl.focus(), 10);
+}
+          }
+        }
+      }
+      
+    } else if (e.key === 'Escape') {
+      optionsContainer.style.display = 'none';
+    }
+    else if (e.key === 'F1') {
+      e.preventDefault();
+      optionsContainer.style.display = 'none';
+      setTimeout(() => {
+        document.getElementById('orderDiscount').focus();
+        document.getElementById('orderDiscount').select();
+      }, 10);
+    }
+  });
+  
+  document.addEventListener('click', function(e) {
+    if (!inputElement.contains(e.target) && !optionsContainer.contains(e.target)) {
+      optionsContainer.style.display = 'none';
+    }
+  });
+}
+
+// --- UNIT SEARCH ---
+function setupUnitSearch(inputElement, optionsContainer, hiddenInput) {
+  let currentActiveIndex = -1;
+  
+  function renderUnitOptions(filter = '') {
+    optionsContainer.innerHTML = '';
+    currentActiveIndex = -1;
+    
+    const lower = (filter || '').toLowerCase();
+    const filteredUnits = createUnitOptionsHTML().filter(u => 
+      u.label.toLowerCase().includes(lower) || String(u.id).includes(filter)
+    );
+    
+    if (filteredUnits.length === 0) {
+      const noResult = document.createElement('div');
+      noResult.className = 'unit-item';
+      noResult.textContent = 'No units found';
+      optionsContainer.appendChild(noResult);
+      optionsContainer.style.display = 'block';
+      optionsContainer.style.zIndex = '9999';
+      return;
+    }
+    
+    filteredUnits.slice(0, 100).forEach((unit, index) => {
+      const option = document.createElement('div');
+      option.className = 'unit-item';
+      option.dataset.id = unit.id;
+      option.dataset.index = index;
+      option.textContent = unit.label;
+      optionsContainer.appendChild(option);
+    });
+    
+    optionsContainer.style.display = 'block';
+    optionsContainer.style.zIndex = '9999';
+  }
+  
+  inputElement.addEventListener('input', function() {
+    renderUnitOptions(this.value);
+  });
+  
+  inputElement.addEventListener('focus', function() {
+    if (this.value.trim() === '') {
+      renderUnitOptions('');
+    } else {
+      renderUnitOptions(this.value);
+    }
+  });
+  
+  optionsContainer.addEventListener('click', function(e) {
+    const option = e.target.closest('.unit-item');
+    if (!option || !option.dataset.id) return;
+    
+    inputElement.value = option.textContent;
+    hiddenInput.value = option.dataset.id;
+    optionsContainer.style.display = 'none';
+    
+    const row = inputElement.closest('tr');
+    if (row) {
+      const priceEl = row.querySelector('.price');
+      if (priceEl) {
+        setTimeout(() => priceEl.focus(), 10);
+      }
+    }
+  });
+  
+  inputElement.addEventListener('keydown', function(e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const options = Array.from(optionsContainer.querySelectorAll('.unit-item'));
+      if (options.length === 0) return;
+      
+      options.forEach(opt => opt.classList.remove('active'));
+      
+      if (e.key === 'ArrowDown') {
+        currentActiveIndex = (currentActiveIndex + 1) % options.length;
+      } else {
+        currentActiveIndex = (currentActiveIndex - 1 + options.length) % options.length;
+      }
+      
+      options[currentActiveIndex].classList.add('active');
+      options[currentActiveIndex].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const options = Array.from(optionsContainer.querySelectorAll('.unit-item'));
+      
+      if (options.length > 0) {
+        let selectedOption;
+        
+        if (currentActiveIndex >= 0 && currentActiveIndex < options.length) {
+          selectedOption = options[currentActiveIndex];
+        } else if (inputElement.value.trim() && options.length > 0) {
+          selectedOption = options[0];
+        }
+        
+        if (selectedOption && selectedOption.dataset.id) {
+          inputElement.value = selectedOption.textContent;
+          hiddenInput.value = selectedOption.dataset.id;
+          optionsContainer.style.display = 'none';
+          
+          const row = inputElement.closest('tr');
+          if (row) {
+            const priceEl = row.querySelector('.price');
+            if (priceEl) {
+              setTimeout(() => priceEl.focus(), 10);
+            }
+          }
+        }
+      }
+      
+    } else if (e.key === 'Escape') {
+      optionsContainer.style.display = 'none';
+    }
+    else if (e.key === 'F1') {
+      e.preventDefault();
+      optionsContainer.style.display = 'none';
+      setTimeout(() => {
+        document.getElementById('orderDiscount').focus();
+        document.getElementById('orderDiscount').select();
+      }, 10);
+    }
+  });
+  
+  document.addEventListener('click', function(e) {
+    if (!inputElement.contains(e.target) && !optionsContainer.contains(e.target)) {
+      optionsContainer.style.display = 'none';
+    }
+  });
+}
+
+// --- Rows Management ---
+function addRow(data = { product_id: '', product_label: '', unit_id: '', unit_name: '', price: '', qty: '', discount: '', total: 0 }) {
+  const tbody = document.getElementById('itemsTableBody');
+  const tr = document.createElement('tr');
+  const uid = `prod_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+
+  tr.innerHTML = `
+    <td data-label="Product">
+      <div class="product-search-container">
+        <input class="form-control product-search-input" id="${uid}" placeholder="Search product..." autocomplete="off" value="${escapeHtml(data.product_label || '')}" />
+        <div class="product-dropdown" data-for="${uid}"></div>
+      </div>
+      <input type="hidden" class="productSelect" value="${data.product_id || ''}" />
+    </td>
+    <td data-label="Unit">
+      <div class="unit-search-container">
+        <input class="form-control unit-search-input" placeholder="Search unit..." autocomplete="off" value="${escapeHtml(data.unit_name || '')}" />
+        <div class="unit-dropdown" data-for-unit></div>
+      </div>
+      <input type="hidden" class="unitSelect" value="${data.unit_id || ''}" />
+    </td>
+    <td data-label="Price"><input type="number" class="form-control price" placeholder="0.00" value="${data.price}" min="0" step="0.01" /></td>
+    <td data-label="Qty"><input type="number" class="form-control qty" placeholder="1" value="${data.qty}" min="0.01" step="0.01" /></td>
+    <td data-label="Discount"><input type="number" class="form-control discount" placeholder="0.00" value="${data.discount}" min="0" step="0.01" /></td>
+    <td data-label="Total" class="total">${toNum(data.total).toFixed(2)}</td>
+    <td data-label="Action" class="text-center">
+      <button class="btn btn-sm btn-outline-danger deleteRow btn-action" title="Delete row"><i class="bi bi-trash"></i></button>
+    </td>`;
+
+  tbody.appendChild(tr);
+
+  const priceEl = tr.querySelector('.price');
+  const qtyEl = tr.querySelector('.qty');
+  const discEl = tr.querySelector('.discount');
+  const prodHidden = tr.querySelector('.productSelect');
+  const unitHidden = tr.querySelector('.unitSelect');
+  const prodSearch = tr.querySelector('.product-search-input');
+  const prodOptions = tr.querySelector('.product-dropdown');
+  const unitSearch = tr.querySelector('.unit-search-input');
+  const unitOptions = tr.querySelector('.unit-dropdown');
+
+  setupProductSearch(prodSearch, prodOptions, prodHidden);
+  setupUnitSearch(unitSearch, unitOptions, unitHidden);
+
+  [priceEl, qtyEl, discEl].forEach(el => {
+    el.addEventListener('input', updateTotals);
+    el.addEventListener('focus', function() {
+      if (this.value === '' && this.placeholder) {
+        this.value = '';
+      }
+    });
+  });
+  
+  const rowInputs = [prodSearch, unitSearch, priceEl, qtyEl, discEl];
+  rowInputs.forEach((input, index) => {
+    input.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (index < rowInputs.length - 1) {
+          rowInputs[index + 1].focus();
+        } else {
+          if (prodHidden.value && unitHidden.value && toNum(qtyEl.value) > 0) {
+            const newRow = addRow();
+            const newProductSearch = newRow.querySelector('.product-search-input');
+            if (newProductSearch) {
+              setTimeout(() => newProductSearch.focus(), 10);
+            }
+          } else {
+            showAlert('Please select product, unit and enter quantity', 'warning');
+            if (!prodHidden.value) prodSearch.focus();
+            else if (!unitHidden.value) unitSearch.focus();
+            else qtyEl.focus();
+          }
+        }
+      }
+      else if (e.key === 'F1') {
+        e.preventDefault();
+        setTimeout(() => {
+          document.getElementById('orderDiscount').focus();
+          document.getElementById('orderDiscount').select();
+        }, 10);
+      }
+    });
+  });
+
+  tr.querySelector('.deleteRow').addEventListener('click', function() {
+    if (!confirm('Delete this row?')) return;
+    tr.remove();
+    updateTotals();
+  });
+
+  updateTotals();
+  return tr;
+}
+
+function calcRowTotal(row) {
+  try {
+    const price = toNum(row.querySelector('.price')?.value);
+    const qty = toNum(row.querySelector('.qty')?.value);
+    const discount = toNum(row.querySelector('.discount')?.value);
+    const total = (price * qty) - discount;
+    row.querySelector('.total').textContent = total.toFixed(2);
+    return total;
+  } catch (e) { return 0; }
+}
+
+function updateTotals() {
+  try {
+    let sub = 0;
+    qAll('#itemsTableBody tr').forEach(r => sub += calcRowTotal(r));
+    const d = toNum(document.getElementById('orderDiscount').value);
+    const t = toNum(document.getElementById('orderTax').value);
+    const grand = sub - d + t;
+    document.getElementById('grandTotal').value = grand.toFixed(2);
+
+    const paid = toNum(document.getElementById('paidAmount').value);
+    const remaining = grand - paid;
+    document.getElementById('remainingAmount').value = remaining.toFixed(2);
+
+    const statusEl = document.getElementById('orderStatus');
+    if (remaining < 0) statusEl.value = 'extra_pay';
+    else if (remaining <= 0) statusEl.value = 'completed';
+    else statusEl.value = 'pending';
+  } catch (e) { console.error('updateTotals error', e); }
+}
+
+// --- Update Product Quantity ---
+async function updateProductQuantity(productId, quantityChange, operation = 'increase') {
+  try {
+    const productResp = await fetch(`${API_BASE}products/${productId}`);
+    if (!productResp.ok) return;
+    
+    const product = await productResp.json();
+    let currentQty = toNum(product.quantity || product.stock_quantity || 0);
+    
+    let newQty;
+    if (operation === 'increase') {
+      newQty = currentQty + quantityChange;
+    } else if (operation === 'decrease') {
+      newQty = Math.max(0, currentQty - quantityChange);
+    } else {
+      newQty = quantityChange;
+    }
+    
+    const updateResp = await fetch(`${API_BASE}products/${productId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...product, stock_quantity: newQty })
+    });
+    
+    if (!updateResp.ok) {
+      console.error('Failed to update product quantity');
+    }
+  } catch (error) {
+    console.error('Error updating product quantity:', error);
+  }
+}
+
+// --- Save Order ---
+async function saveOrder() {
+  const supplier_id = document.getElementById('supplier').value;
+  if (!supplier_id) { showAlert('Select supplier', 'danger'); return; }
+  
+  const orderDateInput = document.getElementById('orderDate').value;
+  if (!orderDateInput || !/^\d{2}\/\d{2}\/\d{4}$/.test(orderDateInput)) {
+    showAlert('Please enter date in DD/MM/YYYY format', 'danger');
+    document.getElementById('orderDate').focus();
+    return;
+  }
+  
+  const parts = orderDateInput.split('/');
+  const orderDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
+  
+  const total_amount = toNum(document.getElementById('grandTotal').value);
+  const paidAmount = toNum(document.getElementById('paidAmount').value);
+  const paymentMethod = document.getElementById('paymentMethod').value;
+  const status = document.getElementById('orderStatus').value || 'pending';
+  const order_discount = toNum(document.getElementById('orderDiscount').value);
+  const order_tax = toNum(document.getElementById('orderTax').value);
+
+  const rows = qAll('#itemsTableBody tr');
+  const items = [];
+  for (const r of rows) {
+    const product_id = r.querySelector('.productSelect')?.value;
+    const unit_id = r.querySelector('.unitSelect')?.value;
+    const unit_price = toNum(r.querySelector('.price')?.value);
+    const quantity = toNum(r.querySelector('.qty')?.value);
+    const total_price = toNum(r.querySelector('.total')?.textContent);
+    if (product_id && unit_id && quantity > 0) {
+      items.push({ product_id: Number(product_id), unit_id: Number(unit_id), unit_price, quantity, total_price });
+    }
+  }
+  if (items.length === 0) { showAlert('Add at least one product', 'danger'); return; }
+
+  const saveBtn = document.getElementById('saveOrder');
+  saveBtn.disabled = true;
+  saveBtn.innerHTML = `<span class="spinner-border spinner-border-sm" role="status"></span> Saving...`;
+  setLoading(true);
+
+  try {
+    const orderPayload = {
+      supplier_id: Number(supplier_id),
+      branch_id: 1,
+      purchase_date: orderDate,
+      total_amount,
+      status,
+      order_discount,
+      order_tax
+    };
+    const res = await fetch(`${API_BASE}purchase-orders/`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(orderPayload)
+    });
+    if (!res.ok) throw new Error(await res.text() || 'Failed to create order');
+    const savedOrder = await res.json();
+    const savedOrderId = savedOrder?.id ?? savedOrder?.order?.id ?? savedOrder;
+
+    let anyMissingProduct = false;
+    const missingMessages = [];
+    for (const item of items) {
+      try {
+        const itemRes = await fetch(`${API_BASE}purchase-order-items/`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...item, purchase_order_id: savedOrderId })
+        });
+        const txt = await itemRes.text();
+        let itemData = null;
+        try { itemData = JSON.parse(txt); } catch (e) { itemData = txt; }
+        if (!itemRes.ok) continue;
+        if (itemData && typeof itemData === 'object' && itemData.message && /please update your product/i.test(itemData.message)) {
+          anyMissingProduct = true;
+          missingMessages.push(itemData.message);
+        } else {
+          await updateProductQuantity(item.product_id, item.quantity, 'increase');
+        }
+      } catch (err) { console.error('Failed to create item:', err); }
+    }
+
+    if (paidAmount > 0) {
+      const payPayload = {
+        purchase_order_id: savedOrderId,
+        payment_date: orderDate,
+        payment_mode: paymentMethod,
+        amount_paid: paidAmount,
+        reference_no: null
+      };
+      try {
+        await fetch(`${API_BASE}purchase-payments/`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payPayload)
+        });
+      } catch (e) { console.warn('Payment creation error', e); }
+    }
+
+    if (anyMissingProduct) {
+      const msg = missingMessages.length ? missingMessages.join('\n') : 'Purchase saved. Some products are missing from product table.';
+      showProductWarning(msg);
+    } else {
+      showAlert('Purchase order saved successfully');
+    }
+
+    await loadDropdowns();
+    document.getElementById('btn-new').click();
+  } catch (err) {
+    console.error('Save order failed:', err);
+    showAlert('Failed to save order', 'danger');
+  } finally {
+    saveBtn.disabled = false;
+    saveBtn.innerHTML = `<i class="bi bi-save me-1"></i> Save Purchase Order`;
+    setLoading(false);
+  }
+}
+
+// --- Modal Functions ---
+let orderItemsModalInstance = null;
+
+async function openOrderItemsModal(orderId) {
+  currentModalOrderId = Number(orderId);
+  document.getElementById('modalOrderIdTitle').textContent = `#${orderId}`;
+  const modalEl = document.getElementById('orderItemsModal');
+  
+  orderItemsModalInstance = new bootstrap.Modal(modalEl);
+  
+  const tbody = document.getElementById('modalItemsBody');
+  tbody.innerHTML = '';
+
+  setLoading(true);
+  try {
+    const orderResp = await fetch(`${API_BASE}purchase-orders/${orderId}`);
+    const order = orderResp.ok ? await orderResp.json() : null;
+    document.getElementById('modalOrderDiscount').value = order?.order_discount || '';
+    document.getElementById('modalOrderTax').value = order?.order_tax || '';
+
+    const itemsResp = await fetch(`${API_BASE}purchase-order-items/order/${orderId}`);
+    const items = itemsResp.ok ? await itemsResp.json() : [];
+
+    for (const item of (items || [])) {
+      const tr = document.createElement('tr');
+      tr.dataset.itemId = item.id;
+      
+      let unitName = '';
+      if (item.product_id) {
+        const productDetails = await fetchProductDetails(item.product_id);
+        if (productDetails) {
+          unitName = productDetails.unit_name || '';
+        }
+      }
+      
+      tr.innerHTML = `
+        <td>${item.id}</td>
+        <td>
+          <div class="product-search-container">
+            <input class="form-control product-search-input" placeholder="Search product..." autocomplete="off" 
+                   value="${escapeHtml(getProductName(item.product_id) || '')}" />
+            <div class="product-dropdown"></div>
+          </div>
+          <input type="hidden" class="product_id" value="${item.product_id || ''}" />
+        </td>
+        <td>
+          <div class="unit-search-container">
+            <input class="form-control unit-search-input" placeholder="Search unit..." autocomplete="off" 
+                   value="${escapeHtml(unitName)}" />
+            <div class="unit-dropdown"></div>
+          </div>
+          <input type="hidden" class="unit_id" value="${item.unit_id || ''}" />
+        </td>
+        <td><input type="number" class="form-control quantity" value="${toNum(item.quantity)}" min="0.01" step="0.01"></td>
+        <td><input type="number" class="form-control unit_price" value="${toNum(item.unit_price)}" min="0" step="0.01"></td>
+        <td class="total_price">${toNum(item.total_price).toFixed(2)}</td>
+        <td class="d-flex gap-1 action-column">
+          <button class="btn btn-sm btn-outline-success btn-action saveItemBtn"><i class="bi bi-save"></i></button>
+          <button class="btn btn-sm btn-outline-danger btn-action deleteItemBtn"><i class="bi bi-trash"></i></button>
+        </td>`;
+      tbody.appendChild(tr);
+      
+      setupModalRowEvents(tr);
+    }
+
+    await calculateModalTotal();
+    orderItemsModalInstance.show();
+  } catch (err) {
+    console.error('openOrderItemsModal error', err);
+    showAlert('Failed to open order items', 'danger');
+  } finally {
+    setLoading(false);
+  }
+}
+
+function getProductName(productId) {
+  const product = products.find(p => p.id == productId);
+  return product ? (product.name || product.title || '') : '';
+}
+
+function setupModalRowEvents(tr) {
+  const productSearch = tr.querySelector('.product-search-input');
+  const productHidden = tr.querySelector('.product_id');
+  const unitSearch = tr.querySelector('.unit-search-input');
+  const unitHidden = tr.querySelector('.unit_id');
+  const priceInput = tr.querySelector('.unit_price');
+  const saveBtn = tr.querySelector('.saveItemBtn');
+  const deleteBtn = tr.querySelector('.deleteItemBtn');
+  const prodOptions = tr.querySelector('.product-dropdown');
+  const unitOptions = tr.querySelector('.unit-dropdown');
+
+  if (productSearch && prodOptions && productHidden) {
+    setupProductSearch(productSearch, prodOptions, productHidden);
+  }
+
+  if (unitSearch && unitOptions && unitHidden) {
+    setupUnitSearch(unitSearch, unitOptions, unitHidden);
+  }
+
+  saveBtn.addEventListener('click', async function() {
+    await saveModalItem(tr);
+  });
+
+  deleteBtn.addEventListener('click', async function() {
+    await deleteModalItem(tr);
+  });
+}
+
+async function saveModalItem(tr) {
+  const itemId = tr.dataset.itemId;
+  const productId = tr.querySelector('.product_id').value;
+  const unitId = tr.querySelector('.unit_id').value;
+  const quantity = toNum(tr.querySelector('.quantity').value);
+  const unitPrice = toNum(tr.querySelector('.unit_price').value);
+  const totalPrice = quantity * unitPrice;
+
+  if (!productId || !unitId || quantity <= 0) {
+    showAlert('Please fill all required fields with valid values', 'warning');
+    return;
+  }
+
+  setLoading(true);
+  try {
+    if (itemId && itemId !== 'new') {
+      const originalItemResp = await fetch(`${API_BASE}purchase-order-items/${itemId}`);
+      if (originalItemResp.ok) {
+        const originalItem = await originalItemResp.json();
+        const originalQty = toNum(originalItem.quantity);
+        
+        const qtyDiff = quantity - originalQty;
+        
+        if (qtyDiff !== 0) {
+          await updateProductQuantity(productId, Math.abs(qtyDiff), qtyDiff > 0 ? 'increase' : 'decrease');
+        }
+      }
+
+      const updateResp = await fetch(`${API_BASE}purchase-order-items/${itemId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          product_id: Number(productId),
+          unit_id: Number(unitId),
+          quantity: quantity,
+          unit_price: unitPrice,
+          total_price: totalPrice,
+          purchase_order_id: currentModalOrderId
+        })
+      });
+
+      if (updateResp.ok) {
+        tr.querySelector('.total_price').textContent = totalPrice.toFixed(2);
+        await calculateModalTotal();
+        showAlert('Item updated successfully in database');
+      } else {
+        throw new Error('Failed to update item in database');
+      }
+    } else {
+      const createResp = await fetch(`${API_BASE}purchase-order-items/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          product_id: Number(productId),
+          unit_id: Number(unitId),
+          quantity: quantity,
+          unit_price: unitPrice,
+          total_price: totalPrice,
+          purchase_order_id: currentModalOrderId
+        })
+      });
+
+      if (createResp.ok) {
+        const newItem = await createResp.json();
+        tr.dataset.itemId = newItem.id || newItem.item_id;
+        tr.querySelector('td:first-child').textContent = newItem.id || newItem.item_id || 'New';
+        tr.querySelector('.total_price').textContent = totalPrice.toFixed(2);
+        
+        await updateProductQuantity(productId, quantity, 'increase');
+        
+        await calculateModalTotal();
+        showAlert('New item added successfully to database');
+      } else {
+        throw new Error('Failed to create item in database');
+      }
+    }
+  } catch (error) {
+    console.error('Error saving/updating item:', error);
+    showAlert('Failed to save item to database', 'danger');
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function deleteModalItem(tr) {
+  const itemId = tr.dataset.itemId;
+  
+  if (itemId === 'new') {
+    tr.remove();
+    await calculateModalTotal();
+    showAlert('Item removed');
+    return;
+  }
+  
+  if (!confirm('Are you sure you want to delete this item?')) return;
+
+  setLoading(true);
+  try {
+    const itemResp = await fetch(`${API_BASE}purchase-order-items/${itemId}`);
+    if (itemResp.ok) {
+      const item = await itemResp.json();
+      await updateProductQuantity(item.product_id, item.quantity, 'decrease');
+    }
+
+    const deleteResp = await fetch(`${API_BASE}purchase-order-items/${itemId}`, {
+      method: 'DELETE'
+    });
+
+    if (deleteResp.ok) {
+      tr.remove();
+      await calculateModalTotal();
+      showAlert('Item deleted successfully from database');
+    } else {
+      throw new Error('Failed to delete item from database');
+    }
+  } catch (error) {
+    console.error('Error deleting item:', error);
+    showAlert('Failed to delete item from database', 'danger');
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function calculateModalTotal() {
+  let total = 0;
+  qAll('#modalItemsBody tr').forEach(r => {
+    const qty = toNum(r.querySelector('.quantity')?.value);
+    const price = toNum(r.querySelector('.unit_price')?.value);
+    const t = +(qty * price);
+    const tpEl = r.querySelector('.total_price');
+    if (tpEl) tpEl.textContent = t.toFixed(2);
+    total += t;
+  });
+
+  const discount = toNum(document.getElementById('modalOrderDiscount').value);
+  const tax = toNum(document.getElementById('modalOrderTax').value);
+  const grandTotal = +(total - discount + tax).toFixed(2);
+  document.getElementById('modalGrandTotal').value = grandTotal.toFixed(2);
+
+  let orderPayments = [];
+  try {
+    const pResp = await fetch(`${API_BASE}purchase-payments/order/${currentModalOrderId}`);
+    orderPayments = pResp.ok ? await pResp.json() : [];
+  } catch (e) { console.error('Failed to fetch order payments', e); }
+
+  const paidAmount = (orderPayments || []).reduce((s, p) => s + toNum(p.amount_paid), 0);
+  document.getElementById('modalPaid').value = paidAmount || '';
+  
+  const remaining = grandTotal - paidAmount;
+  document.getElementById('modalRemaining').value = remaining.toFixed(2);
+}
+
+function showProductWarning(message) {
+  const el = document.getElementById('productWarningText');
+  el.textContent = message || 'Purchase saved successfully. Please update your product in Product Page.';
+  const modal = new bootstrap.Modal(document.getElementById('productWarningModal'));
+  modal.show();
+}
+
+// --- Export Functions ---
+async function exportToPDF() {
+  const modalContent = document.querySelector('#orderItemsModal .modal-content');
+  
+  const contentClone = modalContent.cloneNode(true);
+  
+  contentClone.classList.add('pdf-export');
+  
+  const buttons = contentClone.querySelectorAll('.btn');
+  buttons.forEach(btn => btn.style.display = 'none');
+  
+  const actionColumns = contentClone.querySelectorAll('.action-column');
+  actionColumns.forEach(col => col.style.display = 'none');
+  
+  const companyHeader = document.createElement('div');
+  companyHeader.className = 'company-header';
+  
+  if (company) {
+    companyHeader.innerHTML = `
+      <div class="company-name">${escapeHtml(company.name || 'Company Name')}</div>
+      <div class="company-details">
+        ${company.address ? `<span>${escapeHtml(company.address)}</span>` : ''}
+        ${company.phone ? `<span>Phone: ${escapeHtml(company.phone)}</span>` : ''}
+        ${company.email ? `<span>Email: ${escapeHtml(company.email)}</span>` : ''}
+      </div>
+    `;
+  } else {
+    companyHeader.innerHTML = `
+      <div class="company-name">Company Name</div>
+      <div class="company-details">Address, Phone, Email details will appear here</div>
+    `;
+  }
+  
+  contentClone.insertBefore(companyHeader, contentClone.firstChild);
+  
+  const options = {
+    margin: 10,
+    filename: `purchase-order-${currentModalOrderId}.pdf`,
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2 },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+  };
+  
+  html2pdf().set(options).from(contentClone).save();
+}
+
+function exportToExcel() {
+  const table = document.querySelector('#orderItemsModal table');
+  
+  const tableClone = table.cloneNode(true);
+  
+  const actionColumns = tableClone.querySelectorAll('.action-column');
+  actionColumns.forEach(col => col.remove());
+  
+  const ws = XLSX.utils.table_to_sheet(tableClone);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Purchase Order");
+  XLSX.writeFile(wb, `purchase-order-${currentModalOrderId}.xlsx`);
+}
+
+// --- Payment Functions ---
+async function savePayment() {
+  const paidAmount = toNum(document.getElementById('modalPaid').value);
+  
+  if (paidAmount < 0) {
+    showAlert('Paid amount cannot be negative', 'danger');
+    return;
+  }
+
+  setLoading(true);
+  try {
+    const paymentsResp = await fetch(`${API_BASE}purchase-payments/order/${currentModalOrderId}`);
+    const existingPayments = paymentsResp.ok ? await paymentsResp.json() : [];
+    
+    if (existingPayments.length > 0) {
+      const paymentId = existingPayments[0].id;
+      const updatePayload = {
+        amount_paid: paidAmount,
+        payment_date: new Date().toISOString().split('T')[0]
+      };
+      
+      const updateResp = await fetch(`${API_BASE}purchase-payments/${paymentId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updatePayload)
+      });
+      
+      if (updateResp.ok) {
+        showAlert('Payment updated successfully in database');
+        await loadDropdowns();
+        
+        if (orderItemsModalInstance) {
+          orderItemsModalInstance.hide();
+        }
+      } else {
+        throw new Error('Failed to update payment');
+      }
+    } else {
+      const paymentPayload = {
+        purchase_order_id: currentModalOrderId,
+        payment_date: new Date().toISOString().split('T')[0],
+        payment_mode: 'cash',
+        amount_paid: paidAmount,
+        reference_no: null
+      };
+      
+      const createResp = await fetch(`${API_BASE}purchase-payments/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(paymentPayload)
+      });
+      
+      if (createResp.ok) {
+        showAlert('Payment created successfully in database');
+        await loadDropdowns();
+        
+        if (orderItemsModalInstance) {
+          orderItemsModalInstance.hide();
+        }
+      } else {
+        throw new Error('Failed to create payment');
+      }
+    }
+  } catch (error) {
+    console.error('Error saving payment:', error);
+    showAlert('Failed to save payment', 'danger');
+  } finally {
+    setLoading(false);
+  }
+}
+
+// --- Update Order Function ---
+async function updateOrder() {
+  const grandTotal = toNum(document.getElementById('modalGrandTotal').value);
+  const orderDiscount = toNum(document.getElementById('modalOrderDiscount').value);
+  const orderTax = toNum(document.getElementById('modalOrderTax').value);
+  
+  if (grandTotal < 0) {
+    showAlert('Grand total cannot be negative', 'danger');
+    return;
+  }
+
+  setLoading(true);
+  try {
+    const updatePayload = {
+      total_amount: grandTotal,
+      order_discount: orderDiscount,
+      order_tax: orderTax
+    };
+    
+    const updateResp = await fetch(`${API_BASE}purchase-orders/${currentModalOrderId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updatePayload)
+    });
+    
+    if (updateResp.ok) {
+      showAlert('Order updated successfully in database');
+      await loadDropdowns();
+      
+      if (orderItemsModalInstance) {
+        orderItemsModalInstance.hide();
+      }
+    } else {
+      const errorText = await updateResp.text();
+      throw new Error(`Failed to update order: ${errorText}`);
+    }
+  } catch (error) {
+    console.error('Error updating order:', error);
+    showAlert('Failed to update order', 'danger');
+  } finally {
+    setLoading(false);
+  }
+}
+
+// --- Enhanced Enter Navigation with F1 Support ---
+function setupEnterNavigation() {
+  const orderDate = document.getElementById('orderDate');
+  if (orderDate) {
+    orderDate.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const firstProductSearch = document.querySelector('.product-search-input');
+        if (firstProductSearch) {
+          setTimeout(() => {
+            firstProductSearch.focus();
+            firstProductSearch.select();
+          }, 10);
+        }
+      }
+      else if (e.key === 'F1') {
+        e.preventDefault();
+        setTimeout(() => {
+          document.getElementById('orderDiscount').focus();
+          document.getElementById('orderDiscount').select();
+        }, 10);
+      }
+    });
+  }
+
+  const mainFields = [
+    'orderDiscount', 'orderTax', 
+    'paymentMethod', 'orderStatus', 'paidAmount'
+  ];
+
+  mainFields.forEach((fieldId, index) => {
+    const field = document.getElementById(fieldId);
+    if (field) {
+      field.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (index < mainFields.length - 1) {
+            document.getElementById(mainFields[index + 1]).focus();
+          } else {
+            document.getElementById('saveOrder').click();
+          }
+        }
+        else if (e.key === 'F1') {
+          e.preventDefault();
+          setTimeout(() => {
+            document.getElementById('orderDiscount').focus();
+            document.getElementById('orderDiscount').select();
+          }, 10);
+        }
+      });
+    }
+  });
+
+  const paymentMethodSelect = document.getElementById('paymentMethod');
+  if (paymentMethodSelect) {
+    paymentMethodSelect.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('orderStatus').focus();
+      }
+      else if (e.key === 'F1') {
+        e.preventDefault();
+        setTimeout(() => {
+          document.getElementById('orderDiscount').focus();
+          document.getElementById('orderDiscount').select();
+        }, 10);
+      }
+    });
+  }
+
+  const orderStatusSelect = document.getElementById('orderStatus');
+  if (orderStatusSelect) {
+    orderStatusSelect.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('paidAmount').focus();
+      }
+      else if (e.key === 'F1') {
+        e.preventDefault();
+        setTimeout(() => {
+          document.getElementById('orderDiscount').focus();
+          document.getElementById('orderDiscount').select();
+        }, 10);
+      }
+    });
+  }
+
+  const paidAmount = document.getElementById('paidAmount');
+  if (paidAmount) {
+    paidAmount.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('saveOrder').click();
+      }
+      else if (e.key === 'F1') {
+        e.preventDefault();
+        setTimeout(() => {
+          document.getElementById('orderDiscount').focus();
+          document.getElementById('orderDiscount').select();
+        }, 10);
+      }
+    });
+  }
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'F1') {
+      e.preventDefault();
+      setTimeout(() => {
+        document.getElementById('orderDiscount').focus();
+        document.getElementById('orderDiscount').select();
+      }, 10);
+    }
+  });
+}
+
+// --- Initialize ---
+async function loadDropdowns() {
+  try {
+    setLoading(true);
+    const [sRes, pRes, uRes, oRes, payRes, compRes] = await Promise.all([
+      fetch(`${API_BASE}suppliers/`),
+      fetch(`${API_BASE}products/`),
+      fetch(`${API_BASE}units/`),
+      fetch(`${API_BASE}purchase-orders/`),
+      fetch(`${API_BASE}purchase-payments/`),
+      fetch(`${API_BASE}company/`)
+    ]);
+
+    suppliers = sRes.ok ? await sRes.json() : [];
+    products = pRes.ok ? await pRes.json() : [];
+    units = uRes.ok ? await uRes.json() : [];
+    const oData = oRes.ok ? await oRes.json() : [];
+    orders = Array.isArray(oData) ? oData : (oData?.data ?? []);
+    payments = payRes.ok ? await payRes.json() : [];
+    company = compRes.ok ? await compRes.json() : null;
+
+    if (document.getElementById('itemsTableBody').children.length === 0) addRow();
+  } catch (err) {
+    console.error("loadDropdowns error:", err);
+    showAlert("Failed to load initial data", "danger");
+  } finally {
+    setLoading(false);
+  }
+}
+
+// --- Event Listeners ---
+document.getElementById('saveOrder').addEventListener('click', saveOrder);
+document.getElementById('addRow').addEventListener('click', () => {
+  const newRow = addRow();
+  const newProductSearch = newRow.querySelector('.product-search-input');
+  if (newProductSearch) {
+    setTimeout(() => {
+      newProductSearch.focus();
+      newProductSearch.select();
+    }, 10);
+  }
+});
+document.getElementById('clearRows').addEventListener('click', () => {
+  if (!confirm('Clear all item rows?')) return;
+  document.getElementById('itemsTableBody').innerHTML = '';
+  addRow();
+  updateTotals();
+});
+document.getElementById('btn-refresh').addEventListener('click', async () => { await loadDropdowns(); });
+document.getElementById('btn-new').addEventListener('click', () => {
+  document.getElementById('supplierSearch').value = '';
+  document.getElementById('supplier').value = '';
+  document.getElementById('orderDate').value = '';
+  setupDateInput();
+  document.getElementById('itemsTableBody').innerHTML = '';
+  document.getElementById('orderDiscount').value = '';
+  document.getElementById('orderTax').value = '';
+  document.getElementById('paymentMethod').value = 'cash';
+  document.getElementById('orderStatus').value = 'pending';
+  document.getElementById('grandTotal').value = '0.00';
+  document.getElementById('paidAmount').value = '';
+  document.getElementById('remainingAmount').value = '0.00';
+  addRow();
+  setTimeout(() => {
+    document.getElementById('supplierSearch').focus();
+    document.getElementById('supplierSearch').select();
+  }, 10);
+});
+
+// Export buttons
+document.getElementById('exportPdfBtn').addEventListener('click', exportToPDF);
+document.getElementById('exportExcelBtn').addEventListener('click', exportToExcel);
+
+// Payment save button
+document.getElementById('savePaymentBtn').addEventListener('click', savePayment);
+
+// Order update button
+document.getElementById('updateOrderBtn').addEventListener('click', updateOrder);
+
+// Modal add item button
+document.getElementById('modalAddItem').addEventListener('click', async function() {
+  const tbody = document.getElementById('modalItemsBody');
+  const tr = document.createElement('tr');
+  tr.dataset.itemId = 'new';
+  tr.innerHTML = `
+    <td>New</td>
+    <td>
+      <div class="product-search-container">
+        <input class="form-control product-search-input" placeholder="Search product..." autocomplete="off" />
+        <div class="product-dropdown"></div>
+      </div>
+      <input type="hidden" class="product_id" value="" />
+    </td>
+    <td>
+      <div class="unit-search-container">
+        <input class="form-control unit-search-input" placeholder="Search unit..." autocomplete="off" />
+        <div class="unit-dropdown"></div>
+      </div>
+      <input type="hidden" class="unit_id" value="" />
+    </td>
+    <td><input type="number" class="form-control quantity" value="1" min="0.01" step="0.01"></td>
+    <td><input type="number" class="form-control unit_price" value="" min="0" step="0.01" placeholder="0.00"></td>
+    <td class="total_price">0.00</td>
+    <td class="d-flex gap-1 action-column">
+      <button class="btn btn-sm btn-outline-success btn-action saveItemBtn"><i class="bi bi-save"></i></button>
+      <button class="btn btn-sm btn-outline-danger btn-action deleteItemBtn"><i class="bi bi-trash"></i></button>
+    </td>`;
+  tbody.appendChild(tr);
+  
+  setupModalRowEvents(tr);
+  await calculateModalTotal();
+});
+
+// --- Initialize App ---
+(async function init() {
+  setupDateInput();
+  if (document.getElementById('itemsTableBody').children.length === 0) addRow();
+  
+  document.getElementById('paidAmount').addEventListener('input', updateTotals);
+  
+  document.addEventListener('input', function(e) {
+    if (e.target.matches('.price, .qty, .discount')) updateTotals();
+  });
+  
+  await loadDropdowns();
+  wireSupplierSearch();
+  setupEnterNavigation();
+  
+  setTimeout(() => {
+    const supplierSearch = document.getElementById('supplierSearch');
+    if (supplierSearch) {
+      supplierSearch.focus();
+      supplierSearch.select();
+    }
+  }, 100);
+})();
+</script>
+</body>
+</html>

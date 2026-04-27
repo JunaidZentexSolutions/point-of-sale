@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>POS — Company</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+<style>
+body { 
+  background:#f5f6fa; 
+  font-family:"Segoe UI",sans-serif; 
+  overflow-x:hidden; 
+  font-size:14px; 
+  color:#333;
+  margin:0;
+}
+
+/* Sidebar */
+#sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 100vh;
+  background: #0d6efd;
+  color: #fff;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(0);
+  transition: transform .35s ease;
+  overflow: hidden;
+}
+
+#sidebar .sidebar-header {
+  padding: 1rem;
+  font-weight: bold;
+  text-align: center;
+  border-bottom: 1px solid rgba(255,255,255,.2);
+  flex-shrink: 0;
+}
+
+#sidebar .nav-wrapper {
+  flex: 1;
+  overflow-y: auto;
+  padding: .5rem 0;
+}
+
+#sidebar .nav-link {
+  color: #fff;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  font-size: .95rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+#sidebar .nav-link:hover,
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.2);
+  border-radius: 6px;
+}
+
+@media (max-width: 992px) {
+  #sidebar { transform: translateX(0); }
+  #sidebar.show { transform: translateX(-100%); }
+}
+
+#sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.35);
+  z-index: 1040;
+}
+
+#sidebar.show ~ #sidebar-overlay { display: block; }
+
+#main-content {
+  margin-left: 240px;
+  transition: margin-left .35s ease;
+}
+
+@media (max-width: 992px) {
+  #main-content { margin-left: 0; }
+}
+
+.navbar { 
+  background:#fff; 
+  box-shadow:0 2px 6px rgba(0,0,0,.1); 
+  position:sticky; top:0; z-index:1030; 
+  flex-wrap:wrap; 
+  font-family:"Segoe UI",sans-serif; 
+}
+/* Active Link Styling */
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.3);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  font-weight: 600;
+  position: relative;
+}
+
+#sidebar .nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 60%;
+  background: white;
+  border-radius: 0 2px 2px 0;
+}
+
+/* Hover effect for all links */
+#sidebar .nav-link:hover {
+  background: rgba(255,255,255,.2);
+
+}
+#top-actions { display:flex; align-items:center; gap:8px; margin-left:auto; }
+#sidebarToggle { display:none; }
+@media(max-width:992px){ #sidebarToggle { display:inline-flex !important; order:1; margin-left:5px; } }
+/* ================= MAIN CONTENT ================= */
+
+#main-content {
+  margin-left: 240px;
+  transition: margin-left .35s ease;
+}
+
+@media (max-width: 992px) {
+  #main-content {
+    margin-left: 0;
+  }
+}
+
+.card { border:none; border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,.08); }
+.alert { border-radius:8px; font-size:0.875rem; }
+.company-logo { max-width:120px; border-radius:10px; border:1px solid #ddd; }
+.btn-action { transition: transform .2s; }
+.btn-action:hover { transform:scale(1.1); }
+
+.collapse-button { cursor:pointer; user-select:none; }
+.collapse-icon { transition: transform .3s ease; margin-left:auto; }
+.collapsed .collapse-icon { transform: rotate(-90deg); }
+
+.form-section { border:1px solid #e5e5e5; border-radius:8px; margin-bottom:10px; background:#fff; overflow:hidden; transition:max-height .3s ease; }
+.form-section-header { padding:10px 15px; display:flex; align-items:center; font-weight:600; background:#f8f9fb; cursor:pointer; }
+.form-section-body { padding:15px; }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div id="sidebar"></div>
+<div id="sidebar-overlay"></div>
+
+<!-- Main Content -->
+<div id="main-content">
+  <nav class="navbar px-3 d-flex justify-content-between align-items-center">
+    <span class="navbar-brand fw-bold">Company Info</span>
+    <div id="top-actions">
+      <button id="sidebarToggle" class="btn btn-outline-primary"><i class="bi bi-list"></i></button>
+      <button class="btn btn-outline-primary" id="btn-refresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+    </div>
+  </nav>
+
+  <main class="container py-4">
+    <div id="alert-placeholder"></div>
+
+    <div class="card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+          <span class="navbar-brand fw-bold">Company Info</span>
+        <button class="btn btn-primary" id="editBtn"><i class="bi bi-pencil-square me-1"></i> Edit</button>
+      </div>
+
+      <div id="company-view">
+        <div class="row align-items-center">
+          <div class="col-md-8">
+            <p><strong>Name:</strong> <span id="viewName">-</span></p>
+            <p><strong>Email:</strong> <span id="viewEmail">-</span></p>
+            <p><strong>Phone:</strong> <span id="viewPhone">-</span></p>
+            <p><strong>Address:</strong> <span id="viewAddress">-</span></p>
+            <p><strong>Status:</strong> <span id="viewStatus" class="badge bg-success">Active</span></p>
+          </div>
+          <div class="col-md-4 text-center">
+            <img id="viewLogo" class="company-logo" src="" alt="Company Logo">
+          </div>
+        </div>
+      </div>
+
+      <!-- Slide-Up Panel / Collapsible Form -->
+      <div id="companyFormPanel" class="form-section" style="max-height:0; overflow:hidden;">
+        <div class="form-section-header collapse-button">
+          <span>Edit Company Details</span>
+          <i class="bi bi-chevron-down collapse-icon"></i>
+        </div>
+        <div class="form-section-body">
+          <form id="companyForm">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label">Company Name</label>
+                <input type="text" id="companyName" class="form-control" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Email</label>
+                <input type="email" id="email" class="form-control">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Phone</label>
+                <input type="text" id="phone" class="form-control">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Active</label>
+                <select id="isActive" class="form-select">
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <label class="form-label">Address</label>
+                <textarea id="address" class="form-control" rows="2"></textarea>
+              </div>
+              <div class="col-12">
+                <label class="form-label">Logo</label>
+                <input type="file" id="logo" class="form-control" accept="image/*">
+                <img id="logoPreview" src="" alt="Logo Preview" class="mt-2 company-logo">
+              </div>
+              <div class="col-12 text-end">
+                <button type="submit" class="btn btn-primary mt-2"><i class="bi bi-save me-1"></i> Save</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="assests/config.js"></script>
+<script>
+
+
+const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+if (!permissions.includes("company_view")) {
+    window.location.href = "unauthorized.html";
+}
+
+
+
+
+// Function to set active link based on current page
+function setActiveSidebarLink() {
+  // Get current page filename
+  const currentPage = window.location.pathname.split('/').pop();
+  
+  const navLinks = document.querySelectorAll('#sidebar .nav-link');
+  
+  navLinks.forEach(link => {
+    const linkHref = link.getAttribute('href');
+    
+    // Check if current page matches link href
+    if (linkHref === currentPage) {
+      link.classList.add('active');
+    } else {
+      link.classList.remove('active');
+    }
+  });
+}
+
+// Use this code after sidebar is loaded
+fetch('sidebar.html')
+  .then(response => response.text())
+  .then(data => {
+    document.getElementById('sidebar').innerHTML = data;
+    
+    // Set active link after sidebar is loaded
+    setTimeout(setActiveSidebarLink, 100);
+  })
+  .catch(error => {
+    console.error('Sidebar load error:', error);
+  });
+
+
+
+
+fetch('sidebar.html')
+    .then(response => response.text())
+    .then(data => {
+        document.getElementById('sidebar').innerHTML = data;
+
+        // 🔐 PERMISSION LOGIC (IMPORTANT)
+        const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+        document.querySelectorAll("#sidebar [data-permission]").forEach(item => {
+            const requiredPermission = item.getAttribute("data-permission");
+
+            if (!permissions.includes(requiredPermission)) {
+                item.style.display = "none";
+            }
+        });
+    })
+    .catch(error => console.error('Sidebar load error:', error));
+
+
+
+
+
+
+
+    
+//  const API_BASE = "http://127.0.0.1:8000/";
+
+const alertPlaceholder = document.getElementById("alert-placeholder");
+const editBtn = document.getElementById("editBtn");
+const sidebar = document.getElementById("sidebar");
+const sidebarToggle = document.getElementById("sidebarToggle");
+const sidebarOverlay = document.getElementById("sidebar-overlay");
+const btnRefresh = document.getElementById("btn-refresh");
+const companyFormPanel = document.getElementById("companyFormPanel");
+const collapseHeader = companyFormPanel.querySelector(".form-section-header");
+const collapseIcon = collapseHeader.querySelector(".collapse-icon");
+
+const modalForm = document.getElementById("companyForm");
+const logoInput = document.getElementById("logo");
+const logoPreview = document.getElementById("logoPreview");
+
+// Sidebar toggle
+sidebarToggle.onclick = ()=> sidebar.classList.toggle("show");
+sidebarOverlay.onclick = ()=> sidebar.classList.remove("show");
+
+// Alerts
+function showAlert(msg,type="success",timeout=3000){
+  const wrap=document.createElement("div");
+  wrap.innerHTML=`<div class="alert alert-${type} alert-dismissible fade show">${msg}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`;
+  alertPlaceholder.append(wrap);
+  setTimeout(()=>wrap.remove(),timeout);
+}
+
+// Load company
+async function loadCompany(){
+  try{
+    const res = await fetch(`${API_BASE}company/`);
+    if(!res.ok) throw new Error();
+    const data = await res.json();
+    document.getElementById("viewName").textContent = data.name||"-";
+    document.getElementById("viewEmail").textContent = data.email||"-";
+    document.getElementById("viewPhone").textContent = data.phone||"-";
+    document.getElementById("viewAddress").textContent = data.address||"-";
+    document.getElementById("viewStatus").textContent = data.is_active?"Active":"Inactive";
+    document.getElementById("viewStatus").className = `badge ${data.is_active?'bg-success':'bg-danger'}`;
+    if(data.image_path){
+      let cleanPath = data.image_path.replace(/^uploads[\\/]/, "").replace(/\\/g, "/");
+      document.getElementById("viewLogo").src = `${API_BASE}uploads/${cleanPath}`;
+      logoPreview.src = `${API_BASE}uploads/${cleanPath}`;
+    } else {
+      document.getElementById("viewLogo").src = "";
+      logoPreview.src = "";
+    }
+    document.getElementById("companyName").value = data.name||"";
+    document.getElementById("email").value = data.email||"";
+    document.getElementById("phone").value = data.phone||"";
+    document.getElementById("address").value = data.address||"";
+    document.getElementById("isActive").value = data.is_active?"true":"false";
+  }catch{
+    showAlert("Failed to load company","danger");
+  }
+}
+
+// Edit button: slide panel toggle
+editBtn.onclick = ()=>{
+  if(companyFormPanel.style.maxHeight && companyFormPanel.style.maxHeight!=="0px"){
+    companyFormPanel.style.maxHeight = "0";
+    companyFormPanel.classList.add("collapsed");
+  }else{
+    companyFormPanel.style.maxHeight = companyFormPanel.scrollHeight+"px";
+    companyFormPanel.classList.remove("collapsed");
+  }
+  collapseIcon.classList.toggle("bi-chevron-down");
+  collapseIcon.classList.toggle("bi-chevron-up");
+}
+
+// Logo preview
+logoInput.addEventListener("change",()=>{
+  const file = logoInput.files[0];
+  if(file){
+    const reader = new FileReader();
+    reader.onload = e => logoPreview.src = e.target.result;
+    reader.readAsDataURL(file);
+  }
+});
+
+// Save company
+modalForm.addEventListener("submit", async e=>{
+  e.preventDefault();
+  const formData = new FormData();
+  formData.append("name", document.getElementById("companyName").value);
+  formData.append("email", document.getElementById("email").value);
+  formData.append("phone", document.getElementById("phone").value);
+  formData.append("address", document.getElementById("address").value);
+  formData.append("is_active", document.getElementById("isActive").value);
+  const logo = logoInput.files[0];
+  if(logo) formData.append("logo",logo);
+  try{
+    const res = await fetch(`${API_BASE}company/`, {method:"POST", body:formData});
+    if(res.ok){
+      showAlert("Company updated successfully");
+      loadCompany();
+      companyFormPanel.style.maxHeight="0";
+      collapseIcon.classList.add("bi-chevron-down");
+      collapseIcon.classList.remove("bi-chevron-up");
+    } else {
+      const data = await res.json();
+      showAlert(data.detail||"Error saving","danger");
+    }
+  }catch{
+    showAlert("Server error","danger");
+  }
+});
+
+// Refresh
+btnRefresh.onclick = loadCompany;
+
+loadCompany();
+</script>
+</body>
+</html>

@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>POS — Units</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+<style>
+body { background:#f5f6fa; font-family:"Segoe UI",sans-serif; overflow-x:hidden; margin:0; }
+
+/* Sidebar */
+#sidebar { position:fixed; left:0; top:0; width:240px; height:100vh; background:#0d6efd; color:#fff; z-index:1050; transition: transform .4s; display:flex; flex-direction:column; }
+#sidebar.show { transform:translateX(0); }
+#sidebar.hidden { transform:translateX(-100%); }
+#sidebar-overlay { display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.3); z-index:1040; }
+
+/* Sidebar header */
+#sidebar .sidebar-header { padding:1rem; font-weight:bold; text-align:center; border-bottom:1px solid rgba(255,255,255,.2); }
+#sidebar .nav-wrapper { flex:1; overflow-y:auto; }
+#sidebar .nav-link { color:#fff; padding:10px 20px; display:flex; align-items:center; font-size:0.95rem; font-weight:500; }
+#sidebar .nav-link i { margin-right:8px; }
+#sidebar .nav-link:hover, #sidebar .nav-link.active { background:rgba(255,255,255,0.2); border-radius:6px; }
+/* Active Link Styling */
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.3);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  font-weight: 600;
+  position: relative;
+}
+
+#sidebar .nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 60%;
+  background: white;
+  border-radius: 0 2px 2px 0;
+}
+
+/* Hover effect for all links */
+#sidebar .nav-link:hover {
+  background: rgba(255,255,255,.2);
+  transform: translateX(3px);
+  transition: all 0.2s ease;
+}
+/* Main content */
+#main-content { margin-left:240px; transition:margin-left .4s; }
+@media(max-width:992px){ #main-content{ margin-left:0; } }
+
+/* Navbar */
+.navbar { background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.1); position:sticky; top:0; z-index:1030; flex-wrap:wrap; }
+#top-actions { display:flex; align-items:center; gap:8px; margin-left:auto; }
+#hamburgerBtn { display:none; }
+@media(max-width:992px){ #hamburgerBtn { display:inline-flex !important; order:1; margin-left:5px; } }
+
+/* Cards & layout */
+.card{ border:none; border-radius:10px; background:#fff; box-shadow:0 8px 24px rgba(13,42,97,.06); }
+.table thead th{ background-color:#dbe9ff; font-weight:700; color:#0d3a66 }
+.table-hover tbody tr:hover{ background-color:#eaf2ff }
+.alert{ border-radius:8px; }
+
+/* Modal */
+.modal-content { border-radius:12px; }
+
+/* Delete modal improvements */
+#confirmDeleteModal .modal-content { padding:1.5rem; text-align:center; border-radius:12px; }
+#confirmDeleteModal p { font-size:1rem; margin-bottom:1.5rem; }
+#confirmDeleteModal .btn { min-width:100px; }
+
+/* small helpers */
+.img-preview{ max-width:88px; max-height:88px; object-fit:cover; border-radius:8px; border:1px solid #e6e6e6 }
+.form-control.is-invalid{ box-shadow:none; border-color:#dc3545 }
+table, th, td { font-family: "Segoe UI", Roboto, Arial, sans-serif; font-size: 0.95rem; font-weight: 500; color:#0d3a66; }
+.pagination { justify-content:flex-end; margin-top:8px; }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div id="sidebar"></div>
+<div id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+<!-- Main Content -->
+<div id="main-content">
+  <nav class="navbar px-3 d-flex align-items-center">
+      <span class="navbar-brand fw-bold">Units Management</span>
+    <div id="top-actions" class="ms-auto d-flex align-items-center gap-2">
+      <button id="btn-new" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i> New Unit</button>
+      <button id="btn-refresh" class="btn btn-outline-primary"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+      <button id="hamburgerBtn" class="btn btn-outline-primary" title="Toggle sidebar"><i class="bi bi-list"></i></button>
+    </div>
+  </nav>
+
+  <main class="container py-4">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
+          <div id="stats" class="text-muted small"></div>
+          <div class="d-flex gap-2 align-items-center">
+            <input type="text" id="searchInput" class="form-control" placeholder="Search by Name" style="width:260px;">
+            <select id="rowsPerPage" class="form-select" style="width:100px;">
+  <option value="10" selected>10</option>
+  <option value="50">50</option>
+  <option value="100">100</option>
+  <option value="250">250</option>
+  <option value="500">500</option>
+  <option value="750">750</option>
+  <option value="1000">1000</option>
+</select>
+          </div>
+        </div>
+
+        <div id="alert-placeholder"></div>
+
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th style="display:none">ID</th>
+                <th>Name</th>
+                <th>Item</th>
+                <th>Description</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="units-tbody"></tbody>
+          </table>
+
+          <div class="d-flex justify-content-end mt-2">
+            <ul class="pagination mt-0" id="pagination"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Unit Modal -->
+<div class="modal fade" id="unitModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form id="unitForm" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalTitle">New Unit</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="unitId" />
+        <div class="mb-3">
+          <label class="form-label">Unit Name</label>
+          <input type="text" id="unitName" class="form-control" required />
+          <div class="invalid-feedback" id="nameFeedback" style="display:none;"></div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Item</label>
+          <input type="text" id="item" class="form-control" placeholder="Enter numeric value" required />
+          <div class="invalid-feedback" id="itemFeedback" style="display:none;"></div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Description</label>
+          <input type="text" id="description" class="form-control" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Active</label>
+          <select id="isActive" class="form-select">
+            <option value="true">Yes</option>
+            <option value="false">No</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i> Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Improved Delete Confirm Modal -->
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content text-center">
+      <div class="modal-body py-4">
+        <i class="bi bi-exclamation-triangle-fill text-warning fs-1 mb-3"></i>
+        <p class="mb-3 fs-5 fw-semibold">Are you sure you want to delete this unit?</p>
+        <button class="btn btn-danger me-2" id="confirmDeleteBtn"><i class="bi bi-trash"></i> Delete</button>
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="assests/config.js"></script>
+
+<script>
+
+
+
+const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+if (!permissions.includes("unit_view")) {
+    window.location.href = "unauthorized.html";
+}
+
+
+fetch('sidebar.html')
+    .then(response => response.text())
+    .then(data => {
+        document.getElementById('sidebar').innerHTML = data;
+
+        // 🔐 PERMISSION LOGIC (IMPORTANT)
+        const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+        document.querySelectorAll("#sidebar [data-permission]").forEach(item => {
+            const requiredPermission = item.getAttribute("data-permission");
+
+            if (!permissions.includes(requiredPermission)) {
+                item.style.display = "none";
+            }
+        });
+    })
+    .catch(error => console.error('Sidebar load error:', error));
+
+
+
+
+
+
+// Function to set active link based on current page
+function setActiveSidebarLink() {
+  // Get current page filename
+  const currentPage = window.location.pathname.split('/').pop();
+  
+  const navLinks = document.querySelectorAll('#sidebar .nav-link');
+  
+  navLinks.forEach(link => {
+    const linkHref = link.getAttribute('href');
+    
+    // Check if current page matches link href
+    if (linkHref === currentPage) {
+      link.classList.add('active');
+    } else {
+      link.classList.remove('active');
+    }
+  });
+}
+
+// Use this code after sidebar is loaded
+fetch('sidebar.html')
+  .then(response => response.text())
+  .then(data => {
+    document.getElementById('sidebar').innerHTML = data;
+    
+    // Set active link after sidebar is loaded
+    setTimeout(setActiveSidebarLink, 100);
+  })
+  .catch(error => {
+    console.error('Sidebar load error:', error);
+  });
+
+
+
+
+
+
+//const API_BASE = "http://127.0.0.1:8000/";
+const UNITS_ENDPOINT = API_BASE + "units/";
+let unitsData=[], currentPage=1, rowsPerPage=parseInt(document.getElementById('rowsPerPage').value||10), deletingId=null, isNameValid=true, isItemValid=true;
+
+const tbody=document.getElementById("units-tbody");
+const searchInput=document.getElementById("searchInput");
+const pagination=document.getElementById("pagination");
+const unitForm=document.getElementById("unitForm");
+const modalTitle=document.getElementById("modalTitle");
+const unitModal=new bootstrap.Modal(document.getElementById("unitModal"));
+const confirmDeleteModal=new bootstrap.Modal(document.getElementById("confirmDeleteModal"));
+const alertPlaceholder=document.getElementById("alert-placeholder");
+const rowsSelect=document.getElementById("rowsPerPage");
+const btnRefresh=document.getElementById("btn-refresh");
+const btnNew=document.getElementById("btn-new");
+const hamburgerBtn=document.getElementById("hamburgerBtn");
+const sidebar=document.getElementById("sidebar");
+const sidebarOverlay=document.getElementById("sidebar-overlay");
+const nameInput=document.getElementById("unitName");
+const nameFeedback=document.getElementById("nameFeedback");
+const itemInput=document.getElementById("item");
+const itemFeedback=document.getElementById("itemFeedback");
+const descInput=document.getElementById("description");
+const statusSelect=document.getElementById("isActive");
+const stats=document.getElementById("stats");
+
+function showAlert(msg,type="success",timeout=3500){
+  const wrap=document.createElement("div");
+  wrap.innerHTML=`<div class="alert alert-${type} alert-dismissible fade show" role="alert">${msg}<button class="btn-close" data-bs-dismiss="alert"></button></div>`;
+  alertPlaceholder.append(wrap);
+  if(timeout) setTimeout(()=>wrap.remove(),timeout);
+}
+function escapeHtml(text){ if(text==null) return ''; return String(text).replace(/[&<>"'`=\/]/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','/':'&#x2F;','`':'&#x60;','=':'&#x3D'}[s])); }
+
+(function(){ const filename=location.pathname.split('/').pop()||'units.html'; document.querySelectorAll('#sidebar .nav-link').forEach(a=>{ a.dataset.key===filename?a.classList.add('active'):a.classList.remove('active'); });})();
+
+async function fetchUnits(){ try{ const res=await fetch(UNITS_ENDPOINT); if(!res.ok) throw new Error(`HTTP ${res.status}`); unitsData=await res.json(); renderTable(); }catch(err){ console.error(err); showAlert('Failed to load units: '+err.message,'danger',6000); } }
+
+function renderTable(){
+  const q=(searchInput.value||'').trim().toLowerCase();
+  const filtered=unitsData.filter(u=> (u.name||'').toLowerCase().includes(q) || (u.item||'').toLowerCase().includes(q));
+  const totalItems=filtered.length;
+  const totalPages=Math.max(1,Math.ceil(totalItems/rowsPerPage));
+  if(currentPage>totalPages) currentPage=totalPages;
+  const start=(currentPage-1)*rowsPerPage;
+  const pageRows=filtered.slice(start,start+rowsPerPage);
+  tbody.innerHTML='';
+  pageRows.forEach(u=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td style="display:none">${u.id}</td><td>${escapeHtml(u.name)}</td><td>${escapeHtml(u.item||'-')}</td><td>${escapeHtml(u.description||'-')}</td><td>${u.is_active?'<span class="badge bg-success">Active</span>':'<span class="badge bg-secondary">Inactive</span>'}</td><td><button class="btn btn-sm btn-outline-primary me-1" onclick="editUnit(${u.id})"><i class="bi bi-pencil"></i></button><button class="btn btn-sm btn-outline-danger" onclick="deleteUnit(${u.id})"><i class="bi bi-trash"></i></button></td>`;
+    tbody.appendChild(tr);
+  });
+  renderPagination(totalPages);
+  if(stats) stats.textContent=`${totalItems} unit(s)`;
+}
+
+function renderPagination(totalPages){
+  pagination.innerHTML='';
+  for(let i=1;i<=totalPages;i++){
+    const li=document.createElement('li');
+    li.className=`page-item ${i===currentPage?'active':''}`;
+    li.innerHTML=`<a class="page-link" href="#">${i}</a>`;
+    li.addEventListener('click',e=>{ e.preventDefault(); currentPage=i; renderTable(); });
+    pagination.appendChild(li);
+  }
+}
+
+// Validation
+function getCurrentEditingId(){ return document.getElementById('unitId').value || null; }
+
+function validateNameUnique(){ 
+  const nameVal=(nameInput.value||'').trim().toLowerCase(); 
+  const currentId=getCurrentEditingId(); 
+  if(!nameVal){ 
+    clearNameValidation(); 
+    return; 
+  } 
+  const conflict=unitsData.find(u=>u.name && u.name.trim().toLowerCase()===nameVal && String(u.id)!==String(currentId)); 
+  if(conflict){ 
+    isNameValid=false; 
+    nameInput.classList.add('is-invalid'); 
+    nameFeedback.style.display='block'; 
+    nameFeedback.textContent='Unit name already exists.'; 
+  } else{ 
+    clearNameValidation(); 
+    isNameValid=true; 
+  } 
+}
+
+function validateItemNumeric(){
+  const itemVal = itemInput.value.trim();
+  if(!itemVal){
+    clearItemValidation();
+    return;
+  }
+  
+  // Check if it's a valid number (allows decimals)
+  if(!/^\d*\.?\d+$/.test(itemVal)){
+    isItemValid=false;
+    itemInput.classList.add('is-invalid');
+    itemFeedback.style.display='block';
+    itemFeedback.textContent='Item must be a numeric value.';
+  } else {
+    clearItemValidation();
+    isItemValid=true;
+  }
+}
+
+function clearNameValidation(){ 
+  isNameValid=true; 
+  nameInput.classList.remove('is-invalid'); 
+  nameFeedback.style.display='none'; 
+  nameFeedback.textContent=''; 
+}
+
+function clearItemValidation(){
+  isItemValid=true;
+  itemInput.classList.remove('is-invalid');
+  itemFeedback.style.display='none';
+  itemFeedback.textContent='';
+}
+
+nameInput.addEventListener('input',()=>validateNameUnique());
+itemInput.addEventListener('input',()=>validateItemNumeric());
+
+// CRUD
+function editUnit(id){ 
+  const u=unitsData.find(x=>String(x.id)===String(id)); 
+  if(!u) return showAlert('Unit not found','danger'); 
+  document.getElementById('unitId').value=u.id; 
+  document.getElementById('unitName').value=u.name||''; 
+  document.getElementById('item').value=u.item||''; 
+  document.getElementById('description').value=u.description||''; 
+  document.getElementById('isActive').value=u.is_active?'true':'false'; 
+  modalTitle.textContent='Edit Unit'; 
+  clearNameValidation(); 
+  clearItemValidation();
+  
+  // Focus on name field when editing
+  setTimeout(() => {
+    document.getElementById('unitName').focus();
+  }, 100);
+  
+  unitModal.show(); 
+}
+
+function deleteUnit(id){ 
+  deletingId=id; 
+  confirmDeleteModal.show(); 
+}
+
+document.getElementById('confirmDeleteBtn').addEventListener('click', async()=>{
+  if(!deletingId) return;
+  try{
+    const res=await fetch(`${UNITS_ENDPOINT}${deletingId}/`,{ method:'DELETE' });
+    if(!res.ok) throw new Error(`HTTP ${res.status}`);
+    showAlert('Unit deleted','success');
+    await fetchUnits();
+  }catch(err){
+    console.error(err); showAlert('Delete error: '+err.message,'danger');
+  } finally{
+    confirmDeleteModal.hide();
+    deletingId=null;
+  }
+});
+
+btnNew.addEventListener('click',()=>{ 
+  unitForm.reset(); 
+  document.getElementById('unitId').value=''; 
+  modalTitle.textContent='New Unit'; 
+  clearNameValidation(); 
+  clearItemValidation();
+  
+  // Focus on name field when opening modal
+  setTimeout(() => {
+    document.getElementById('unitName').focus();
+  }, 100);
+  
+  unitModal.show(); 
+});
+
+unitForm.addEventListener('submit',async(e)=>{
+  e.preventDefault(); 
+  if(!validateForm()) return; 
+  
+  const id=document.getElementById('unitId').value; 
+  const payload={ 
+    name: document.getElementById('unitName').value.trim(), 
+    item: document.getElementById('item').value.trim(), 
+    description: document.getElementById('description').value.trim()||null, 
+    is_active: document.getElementById('isActive').value==='true'
+  }; 
+  
+  try{
+    let res;
+    if(id){ 
+      res=await fetch(`${UNITS_ENDPOINT}${id}/`,{
+        method:'PUT',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(payload)
+      });
+    }else{ 
+      res=await fetch(UNITS_ENDPOINT,{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(payload)
+      });
+    } 
+    
+    const j=await res.json().catch(()=>({})); 
+    if(!res.ok) throw new Error(j.detail||res.statusText||`HTTP ${res.status}`); 
+    showAlert(id?'Unit updated':'Unit created','success'); 
+    unitModal.hide(); 
+    unitForm.reset(); 
+    fetchUnits();
+  }catch(err){ 
+    console.error(err); 
+    showAlert('Error: '+err.message,'danger');
+  }
+});
+
+function validateForm(){ 
+  const itemVal=(itemInput.value||'').trim(); 
+  if(!itemVal){ 
+    showAlert('Item is required','warning'); 
+    itemInput.focus(); 
+    return false;
+  }
+  
+  validateNameUnique(); 
+  validateItemNumeric();
+  
+  if(!isNameValid || !isItemValid){ 
+    showAlert('Please fix validation errors before saving.','warning'); 
+    return false;
+  } 
+  return true;
+}
+
+// Keyboard Navigation Setup
+function setupKeyboardNavigation() {
+  // Name field: Enter moves to item
+  nameInput.addEventListener('keydown', function(e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      itemInput.focus();
+    }
+  });
+  
+  // Item field: Enter moves to description
+  itemInput.addEventListener('keydown', function(e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      descInput.focus();
+    }
+  });
+  
+  // Description field: Enter moves to status
+  descInput.addEventListener('keydown', function(e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      statusSelect.focus();
+    }
+  });
+  
+  // Status field: Up/Down arrows work, Enter submits form
+  statusSelect.addEventListener('keydown', function(e) {
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      // Let Bootstrap handle dropdown navigation
+      return;
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      unitForm.requestSubmit();
+    }
+  });
+}
+
+// Sidebar toggle
+hamburgerBtn.addEventListener('click',()=>{ 
+  sidebar.classList.toggle('hidden'); 
+  if(window.innerWidth<992){ 
+    sidebarOverlay.style.display=sidebar.classList.contains('hidden')?'none':'block'; 
+  }
+});
+function closeSidebar(){ 
+  sidebar.classList.add('hidden'); 
+  sidebarOverlay.style.display='none'; 
+}
+if(window.innerWidth<992) sidebar.classList.add('hidden');
+sidebarOverlay.style.display='none';
+window.addEventListener('resize',()=>{ 
+  if(window.innerWidth>=992){ 
+    sidebarOverlay.style.display='none'; 
+    sidebar.classList.remove('hidden'); 
+    hamburgerBtn.style.display='none'; 
+  }else{ 
+    hamburgerBtn.style.display='inline-flex'; 
+  }
+});
+
+// Other UI
+btnRefresh.addEventListener('click',()=>fetchUnits());
+searchInput.addEventListener('input',()=>{currentPage=1; renderTable();});
+rowsSelect.addEventListener('change',(e)=>{ rowsPerPage=parseInt(e.target.value); currentPage=1; renderTable();});
+
+// Expose
+window.editUnit=editUnit;
+window.deleteUnit=deleteUnit;
+
+// Initial load
+fetchUnits();
+setupKeyboardNavigation();
+</script>
+
+</body>
+</html>

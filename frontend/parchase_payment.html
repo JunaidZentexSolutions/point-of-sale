@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>POS — Purchase Payments</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+  body { background:#f5f6fa; }
+  #sidebar { position: fixed; top:0; left:0; height:100vh; width:240px; background:linear-gradient(180deg,#0052cc,#3388ff); color:#fff; overflow-y:auto; transition:all 0.4s; }
+  #sidebar .sidebar-header { font-size:1.4rem; font-weight:700; padding:1rem; text-align:center; border-bottom:1px solid rgba(255,255,255,0.2); }
+  #sidebar .nav-link { color:#f8f9fa; font-weight:500; padding:10px 15px; display:flex; align-items:center; transition: background 0.3s, padding-left 0.3s; }
+  #sidebar .nav-link:hover { background: rgba(255,255,255,0.15); }
+  #sidebar .nav-link.active { background: rgba(255,255,255,0.25); border-radius:6px; }
+  @media (max-width: 992px) { #sidebar { transform:translateX(-100%); } #sidebar.show { transform:translateX(0); } #main-content { margin-left:0 !important; } }
+  #main-content { margin-left:240px; transition:margin-left 0.4s ease; }
+  .navbar { background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.12); }
+  /* Active Link Styling */
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.3);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  font-weight: 600;
+  position: relative;
+}
+
+#sidebar .nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 60%;
+  background: white;
+  border-radius: 0 2px 2px 0;
+}
+
+/* Hover effect for all links */
+#sidebar .nav-link:hover {
+  background: rgba(255,255,255,.2);
+  
+}
+  .card { border:none; border-radius:12px; box-shadow:0 6px 16px rgba(0,0,0,.08); }
+  .table thead th { background-color:#dbe9ff; font-weight:600; color:#0d3a66; }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div class="sidebar-header">POS Menu</div>
+  <ul class="nav flex-column">
+    <li class="nav-item"><a href="index.html" class="nav-link"><i class="bi bi-person-badge-fill me-2"></i> Users</a></li>
+    <li class="nav-item"><a href="role_permission.html" class="nav-link active"><i class="bi bi-shield-lock me-2"></i> Role Permissions</a></li>
+    <li class="nav-item"><a href="customer.html" class="nav-link"><i class="bi bi-people-fill me-2"></i> Customers</a></li>
+    <li class="nav-item"><a href="supplier.html" class="nav-link"><i class="bi bi-truck me-2"></i> Suppliers</a></li>
+    <li class="nav-item">
+      <a class="nav-link dropdown-toggle" data-bs-toggle="collapse" href="#productsMenu"><i class="bi bi-box-seam me-2"></i> Products</a>
+      <ul class="collapse list-unstyled ps-4" id="productsMenu">
+        <li><a href="units.html" class="nav-link">Units</a></li>
+        <li><a href="branches.html" class="nav-link">Branches</a></li>
+        <li><a href="catogeries.html" class="nav-link">Categories</a></li>
+        <li><a href="products.html" class="nav-link">Product List</a></li>
+      </ul>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link dropdown-toggle" data-bs-toggle="collapse" href="#purchaseMenu"><i class="bi bi-cart-check me-2"></i> Purchases</a>
+      <ul class="collapse list-unstyled ps-4" id="purchaseMenu">
+        <li><a href="parchase.html" class="nav-link">Purchase Orders</a></li>
+        <li><a href="parchase_order_item.html" class="nav-link">Purchase Items</a></li>
+        <li><a href="parchase_payment.html" class="nav-link active">Purchase Payments</a></li>
+      </ul>
+    </li>
+  </ul>
+</div>
+
+<div id="main-content">
+  <nav class="navbar navbar-expand-lg navbar-light px-3">
+    <a class="navbar-brand fw-bold">POS — Purchase Payments</a>
+    <div class="ms-auto d-flex align-items-center">
+      <input type="text" id="searchInput" class="form-control me-2" placeholder="Search by Order/Supplier/Amount/Status">
+      <button class="btn btn-outline-primary me-2" id="btn-refresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+      <button class="btn btn-primary me-2" data-bs-toggle="modal" data-bs-target="#paymentModal"><i class="bi bi-plus-circle me-1"></i> New Payment</button>
+      <button class="btn btn-outline-primary d-lg-none" id="toggleSidebarBtn"><i class="bi bi-list"></i></button>
+    </div>
+  </nav>
+
+  <main class="container my-4">
+    <div class="card">
+      <div class="card-body">
+        <h5 class="card-title mb-3"><i class="bi bi-cash me-1"></i> Purchase Payments</h5>
+        <div id="alert-placeholder"></div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead>
+              <tr>
+                <th>#</th><th>Order ID</th><th>Supplier</th><th>Date</th><th>Mode</th>
+                <th>Paid</th><th>Total</th><th>Remaining</th><th>Status</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="payments-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Payment Modal -->
+<div class="modal fade" id="paymentModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form id="paymentForm" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Payment</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="paymentId">
+        <div class="mb-3">
+          <label class="form-label">Order ID</label>
+          <select id="orderId" class="form-select" required></select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Supplier Name</label>
+          <input type="text" id="supplierName" class="form-control" readonly>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Total Amount</label>
+          <input type="number" id="totalAmount" class="form-control" readonly>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Payment Date</label>
+          <input type="date" id="paymentDate" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Payment Mode</label>
+          <select id="paymentMode" class="form-select" required>
+            <option value="cash">Cash</option>
+            <option value="bank_transfer">Bank Transfer</option>
+            <option value="credit">Credit</option>
+            <option value="cheque">Cheque</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Amount Paid</label>
+          <input type="number" id="amountPaid" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Remaining Amount</label>
+          <input type="number" id="remainingAmount" class="form-control" readonly>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Payment Status</label>
+          <input type="text" id="paymentStatus" class="form-control" readonly>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i> Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const API_BASE = "http://127.0.0.1:8000";
+let allOrders = [], allSuppliers = [], allPayments = [];
+const tbody = document.getElementById("payments-tbody");
+const modal = new bootstrap.Modal(document.getElementById("paymentModal"));
+const alertPlaceholder = document.getElementById("alert-placeholder");
+
+function showAlert(msg,type="success",timeout=3000){
+  const el=document.createElement("div");
+  el.innerHTML=`<div class="alert alert-${type} alert-dismissible fade show">${msg}<button class="btn-close" data-bs-dismiss="alert"></button></div>`;
+  alertPlaceholder.append(el);
+  if(timeout) setTimeout(()=>el.remove(),timeout);
+}
+
+async function loadBaseData(){
+  try{
+    const [orders, suppliers] = await Promise.all([
+      fetch(`${API_BASE}/purchase-orders`).then(r=>r.json()),
+      fetch(`${API_BASE}/suppliers`).then(r=>r.json())
+    ]);
+    allOrders = orders;
+    allSuppliers = suppliers;
+
+    const orderSelect = document.getElementById("orderId");
+    orderSelect.innerHTML = `<option value="">Select Order</option>` + orders.map(o=>`<option value="${o.id}">${o.id}</option>`).join("");
+  }catch(e){
+    showAlert("Failed to load orders/suppliers","danger");
+  }
+}
+
+
+
+
+
+
+// Function to set active link based on current page
+function setActiveSidebarLink() {
+  // Get current page filename
+  const currentPage = window.location.pathname.split('/').pop();
+  
+  const navLinks = document.querySelectorAll('#sidebar .nav-link');
+  
+  navLinks.forEach(link => {
+    const linkHref = link.getAttribute('href');
+    
+    // Check if current page matches link href
+    if (linkHref === currentPage) {
+      link.classList.add('active');
+    } else {
+      link.classList.remove('active');
+    }
+  });
+}
+
+
+
+
+
+// Use this code after sidebar is loaded
+fetch('sidebar.html')
+  .then(response => response.text())
+  .then(data => {
+    document.getElementById('sidebar').innerHTML = data;
+    
+    // Set active link after sidebar is loaded
+    setTimeout(setActiveSidebarLink, 100);
+  })
+  .catch(error => {
+    console.error('Sidebar load error:', error);
+  });
+
+
+
+
+
+
+document.getElementById("toggleSidebarBtn")?.addEventListener("click", ()=> sidebar.classList.toggle("show"));
+
+// Update supplier & total on order selection
+document.getElementById("orderId").addEventListener("change", ()=>updatePaymentTotals());
+
+// Update remaining & status
+document.getElementById("amountPaid").addEventListener("input", ()=>updatePaymentTotals());
+
+function updatePaymentTotals(){
+  const id = Number(document.getElementById("orderId").value);
+  const order = allOrders.find(o=>o.id===id);
+  const supplier = allSuppliers.find(s=>s.id===order?.supplier_id);
+  const total = parseFloat(order?.total_amount||0);
+  const paid = parseFloat(document.getElementById("amountPaid").value)||0;
+  const remaining = total - paid;
+  document.getElementById("supplierName").value = supplier ? supplier.name : "-";
+  document.getElementById("totalAmount").value = total;
+  document.getElementById("remainingAmount").value = remaining;
+  document.getElementById("paymentStatus").value = remaining>0?"Pending":(remaining===0?"Completed":"Extra Pay");
+}
+
+// Fetch payments
+async function fetchPayments(){
+  try{
+    const res = await fetch(`${API_BASE}/purchase-payments/`);
+    allPayments = await res.json();
+    renderPayments(allPayments);
+  }catch(e){ showAlert("Failed to fetch payments","danger"); }
+}
+
+// Render payments table
+function renderPayments(data){
+  tbody.innerHTML = "";
+  data.forEach((p,idx)=>{
+    const order = allOrders.find(o=>o.id===p.purchase_order_id);
+    const supplier = allSuppliers.find(s=>s.id===order?.supplier_id);
+    const total = parseFloat(order?.total_amount||0);
+    const paid = parseFloat(p.amount_paid||0);
+    const remaining = total - paid;
+    const status = remaining>0?"Pending":(remaining===0?"Completed":"Extra Pay");
+    tbody.innerHTML += `<tr>
+      <td>${idx+1}</td>
+      <td>${p.purchase_order_id}</td>
+      <td>${supplier?.name||"-"}</td>
+      <td>${p.payment_date||"-"}</td>
+      <td>${p.payment_mode||"-"}</td>
+      <td>${paid}</td>
+      <td>${total}</td>
+      <td>${remaining}</td>
+      <td>${status}</td>
+      <td>
+        <button class="btn btn-sm btn-outline-primary me-1" onclick="editPayment(${p.id})"><i class="bi bi-pencil"></i></button>
+        <button class="btn btn-sm btn-outline-danger" onclick="deletePayment(${p.id})"><i class="bi bi-trash"></i></button>
+      </td>
+    </tr>`;
+  });
+}
+
+// Add / Update payment
+document.getElementById("paymentForm").addEventListener("submit", async e=>{
+  e.preventDefault();
+  const paymentId = document.getElementById("paymentId").value;
+  const data = {
+    purchase_order_id: Number(document.getElementById("orderId").value),
+    payment_date: document.getElementById("paymentDate").value,
+    payment_mode: document.getElementById("paymentMode").value,
+    amount_paid: parseFloat(document.getElementById("amountPaid").value)||0,
+    reference_no: null
+  };
+  try {
+    const url = paymentId ? `${API_BASE}/purchase-payments/${paymentId}` : `${API_BASE}/purchase-payments`;
+    const method = paymentId ? "PUT" : "POST";
+    const res = await fetch(url, {method, headers: {"Content-Type":"application/json"}, body: JSON.stringify(data)});
+    if(res.ok){
+      showAlert(paymentId ? "Payment Updated" : "Payment Saved");
+      modal.hide();
+      document.getElementById("paymentForm").reset();
+      document.getElementById("paymentId").value = "";
+      fetchPayments();
+    } else showAlert("Failed to save payment","danger");
+  } catch(e){ showAlert("Failed to save payment","danger"); }
+});
+
+// Edit payment
+function editPayment(id){
+  const p = allPayments.find(p => p.id === id);
+  if(!p){ showAlert("Payment not found","danger"); return; }
+  document.getElementById("paymentId").value = p.id;
+  document.getElementById("orderId").value = p.purchase_order_id;
+  updatePaymentTotals();
+  document.getElementById("paymentDate").value = p.payment_date;
+  document.getElementById("paymentMode").value = p.payment_mode;
+  document.getElementById("amountPaid").value = p.amount_paid;
+  updatePaymentTotals();
+  modal.show();
+}
+
+// Delete payment
+async function deletePayment(id){
+  if(!confirm("Delete this payment?")) return;
+  try{
+    const res = await fetch(`${API_BASE}/purchase-payments/${id}`,{method:"DELETE"});
+    if(res.ok){ showAlert("Deleted"); fetchPayments(); }
+    else showAlert("Delete Failed","danger");
+  }catch(e){ showAlert("Delete Failed","danger"); }
+}
+
+// Search
+document.getElementById("searchInput").addEventListener("input", ()=>{
+  const term = document.getElementById("searchInput").value.toLowerCase();
+  const filtered = allPayments.filter(p=>{
+    const order = allOrders.find(o=>o.id===p.purchase_order_id);
+    const supplier = allSuppliers.find(s=>s.id===order?.supplier_id);
+    const total = parseFloat(order?.total_amount||0);
+    const paid = parseFloat(p.amount_paid||0);
+    const remaining = total - paid;
+    const status = remaining>0?"Pending":(remaining===0?"Completed":"Extra Pay");
+    return (p.purchase_order_id.toString().includes(term) ||
+            supplier?.name.toLowerCase().includes(term) ||
+            paid.toString().includes(term) ||
+            status.toLowerCase().includes(term));
+  });
+  renderPayments(filtered);
+});
+
+document.getElementById("btn-refresh").addEventListener("click", fetchPayments);
+
+// Update payments when grand total changes in purchase order items modal
+window.updatePaymentTotalFromOrder = async function(orderId, newTotal){
+  const orderPayments = allPayments.filter(p=>p.purchase_order_id==orderId);
+  for(const payment of orderPayments){
+    const amountPaid = payment.amount_paid || 0;
+    const remaining = newTotal - amountPaid;
+    await fetch(`${API_BASE}/purchase-payments/${payment.id}`,{
+      method:"PUT",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({...payment, purchase_order_id: orderId, amount_paid: amountPaid})
+    });
+  }
+  fetchPayments();
+
+}
+// Initial load
+loadBaseData().then(fetchPayments);
+</script>
+</body>
+</html>

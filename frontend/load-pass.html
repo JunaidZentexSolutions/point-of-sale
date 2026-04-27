@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+<title>POS — Load Pass Report</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
+
+<style>
+body { background:#f5f6fa; font-family:"Segoe UI",sans-serif; overflow-x:hidden; margin:0; }
+
+#sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 100vh;
+  background: #0d6efd;
+  color: #fff;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(0);
+  transition: transform .35s ease;
+  overflow: hidden;
+}
+#sidebar .sidebar-header {
+  padding: 1rem;
+  font-weight: bold;
+  text-align: center;
+  border-bottom: 1px solid rgba(255,255,255,.2);
+  flex-shrink: 0;
+}
+#sidebar .nav-wrapper {
+  flex: 1;
+  overflow-y: auto;
+  padding: .5rem 0;
+}
+#sidebar .nav-link {
+  color: #fff;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  font-size: .95rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+#sidebar .nav-link:hover,
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.2);
+}
+@media (max-width: 992px) {
+  #sidebar { transform: translateX(-100%); }
+  #sidebar.show { transform: translateX(0); }
+}
+#sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.35);
+  z-index: 1040;
+}
+#sidebar.show ~ #sidebar-overlay { display: block; }
+
+#main-content {
+  margin-left: 240px;
+  transition: margin-left .35s ease;
+}
+@media (max-width: 992px) { #main-content { margin-left: 0; } }
+
+.navbar {
+  background:#fff;
+  box-shadow:0 2px 6px rgba(0,0,0,.1);
+  position:sticky;
+  top:0;
+  z-index:1030;
+  flex-wrap:wrap;
+}
+#top-actions {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-left:auto;
+}
+#sidebarToggle { display:none; }
+@media(max-width:992px){ #sidebarToggle { display:inline-flex !important; order:1; margin-left:5px; } }
+
+.card {
+  border:none;
+  border-radius:10px;
+  box-shadow:0 4px 12px rgba(0,0,0,.08);
+}
+.table thead th {
+  background:#dbe9ff;
+  font-weight:900;
+  font-size:0.9rem;
+  color:#0d3a66;
+}
+.table-hover tbody tr:hover {
+  background-color:#e6f0ff;
+  cursor: pointer;
+}
+.btn-primary, .btn-outline-primary {
+  border-radius:8px;
+  font-weight:500;
+  gap:4px;
+}
+.form-control, .form-select {
+  border-radius:8px;
+  font-size:0.875rem;
+}
+.modal {
+  z-index: 1150 !important;
+}
+.modal-backdrop {
+  z-index: 1140 !important;
+}
+.modal-content {
+  border-radius:14px;
+}
+.modal-body {
+  overflow-x: auto;
+  max-height: 70vh;
+}
+.alert {
+  border-radius:8px;
+  animation:pop .3s ease;
+}
+@keyframes pop {
+  from {transform:scale(.95); opacity:0;}
+  to {transform:scale(1); opacity:1;}
+}
+.pagination { justify-content:flex-end; }
+.stat-card {
+  text-align:center;
+  padding:20px;
+  border-radius:10px;
+  color:white;
+  transition: all 0.3s ease;
+}
+.stat-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 6px 15px rgba(0,0,0,0.15);
+}
+.stat-number {
+  font-size:2rem;
+  font-weight:bold;
+  margin:10px 0;
+}
+.filter-section {
+  background:white;
+  padding:20px;
+  border-radius:10px;
+  margin-bottom:20px;
+  box-shadow:0 2px 4px rgba(0,0,0,0.1);
+}
+.loading {
+  display:none;
+  text-align:center;
+  padding:20px;
+}
+.load-pass-product-row { cursor: pointer; }
+
+/* User checkbox group */
+.user-checkbox-wrapper {
+  border: 1px solid #ced4da;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+.user-search-input {
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-bottom: 1px solid #ced4da;
+  outline: none;
+  font-size: 0.85rem;
+}
+.user-search-input:focus {
+  border-bottom-color: #0d6efd;
+}
+.user-checkbox-group {
+  max-height: 45px;
+  overflow-y: auto;
+  padding: 8px 12px;
+}
+.user-checkbox-group .form-check {
+  margin-bottom: 5px;
+}
+.user-checkbox-group .form-check:last-child {
+  margin-bottom: 0;
+}
+
+/* Print report container */
+.print-report-container {
+  display: none;
+  background: white;
+  padding: 20px;
+}
+.print-report-container .print-header {
+  text-align: center;
+  margin-bottom: 20px;
+  border-bottom: 2px solid #0d6efd;
+  padding-bottom: 10px;
+}
+.print-report-container .print-header h3 {
+  margin: 0;
+  color: #0d3a66;
+}
+.print-report-container .print-header p {
+  margin: 5px 0 0;
+  color: #4a627a;
+}
+.print-report-container table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.print-report-container table, 
+.print-report-container th, 
+.print-report-container td {
+  border: 1px solid #aaa;
+}
+.print-report-container th {
+  background: #dbe9ff;
+  padding: 8px;
+  text-align: center;
+  font-weight: bold;
+}
+.print-report-container td {
+  padding: 6px 8px;
+  text-align: center;
+}
+
+/* Modal size decreased */
+.modal-dialog.modal-md-custom {
+  max-width: 700px;
+  width: 90%;
+}
+@media (min-width: 768px) {
+  .modal-dialog.modal-md-custom {
+    max-width: 650px;
+  }
+}
+.accordion-button {
+  padding: 12px 16px;
+  font-size: 0.9rem;
+}
+.accordion-button .d-flex {
+  font-size: 0.85rem;
+}
+.table-sm td, .table-sm th {
+  padding: 6px 8px;
+  font-size: 0.85rem;
+}
+.edit-qty {
+  width: 80px !important;
+  padding: 4px 6px;
+  font-size: 0.8rem;
+}
+.btn-sm {
+  padding: 4px 8px;
+  font-size: 0.75rem;
+}
+
+@media print {
+  #sidebar, .navbar, .filter-section, #sidebar-overlay, #sidebarToggle,
+  #printableSummary, .stat-card, .row.mb-4, #printableTable,
+  .btn, .pagination, .modal, .modal-backdrop, #top-actions,
+  .card-header .d-flex, .card-header input, .card-header select,
+  .alert-placeholder, #alert-placeholder, .loading {
+    display: none !important;
+  }
+  .card:has(#printableTable), .card:has(.table-responsive) {
+    display: none !important;
+  }
+  .print-report-container {
+    display: block !important;
+    margin: 0 auto;
+    width: 100%;
+  }
+  body {
+    background: white !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  #main-content {
+    margin-left: 0 !important;
+    padding: 0 !important;
+  }
+  .container {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .print-report-container table {
+    page-break-inside: avoid;
+  }
+  .print-report-container tr {
+    page-break-inside: avoid;
+  }
+}
+</style>
+</head>
+<body>
+
+<div id="sidebar"></div>
+<div id="sidebar-overlay"></div>
+
+<div id="main-content">
+<nav class="navbar px-3 d-flex justify-content-between align-items-center">
+  <span class="navbar-brand fw-bold">Load Pass Report</span>
+  <div id="top-actions">
+    <button class="btn btn-success" id="btn-print"><i class="bi bi-printer"></i> Print Report</button>
+    <button class="btn btn-primary" id="btn-export"><i class="bi bi-download"></i> Export</button>
+    <button class="btn btn-outline-primary" id="btn-refresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+    <button class="btn btn-outline-primary" id="sidebarToggle"><i class="bi bi-list"></i></button>
+  </div>
+</nav>
+
+<main class="container py-4">
+  <div id="alert-placeholder"></div>
+
+  <div class="filter-section" id="reportContent">
+    <div class="row g-3 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label">Start Date</label>
+        <input type="date" class="form-control" id="startDate">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">End Date</label>
+        <div class="d-flex gap-2">
+          <input type="date" class="form-control" id="endDate">
+          <button class="btn btn-outline-secondary" id="btnToday" style="white-space: nowrap;">
+            <i class="bi bi-calendar-day"></i> Today
+          </button>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">Select Users (Optional)</label>
+        <div class="user-checkbox-wrapper">
+          <input type="text" id="userSearchInput" class="user-search-input" placeholder="Search users...">
+          <div class="user-checkbox-group" id="userCheckboxGroup">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" value="" id="userAll" checked>
+              <label class="form-check-label" for="userAll">All Users</label>
+            </div>
+          </div>
+        </div>
+        <small class="text-muted">Scroll to see more users</small>
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-primary w-100" id="btn-generate">
+          <i class="bi bi-play-circle"></i> Generate Report
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="loading" id="loadingSpinner">
+    <div class="spinner-border text-primary"></div>
+    <p class="mt-2">Loading Load Pass Data...</p>
+  </div>
+
+  <div class="row mb-4" id="printableSummary">
+    <div class="col-md-4">
+      <div class="card stat-card bg-primary">
+        <i class="bi bi-box-seam fa-2x"></i>
+        <div class="stat-number" id="totalProductsCount">0</div>
+        <div>Products with Pending Orders</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card stat-card bg-success">
+        <i class="bi bi-truck fa-2x"></i>
+        <div class="stat-number" id="totalPendingQty">0</div>
+        <div>Total Pending Quantity</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card stat-card bg-info">
+        <i class="bi bi-calendar-range fa-2x"></i>
+        <div class="stat-number" id="reportPeriod">-</div>
+        <div>Report Period</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="printableTable">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <h5 class="mb-0">Pending Load Products</h5>
+      <div>
+        <input type="text" id="productSearch" class="form-control form-control-sm" placeholder="Search product..." style="width:200px; display:inline-block;">
+        <select id="rowsPerPage" class="form-select form-select-sm" style="width:100px; display:inline-block; margin-left:5px;">
+          <option value="5">5</option>
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+        </select>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-hover">
+          <thead>
+            <tr><th>#</th><th style="display:none;">Product ID</th><th>Product Name</th><th>Pending Qty</th><th>Action</th></tr>
+          </thead>
+          <tbody id="loadPassTableBody">
+            <tr><td colspan="4" class="text-center">No data. Generate report. 复位</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <nav><ul class="pagination justify-content-end" id="pagination"></ul></nav>
+    </div>
+  </div>
+  
+  <div class="print-report-container" id="printReportContainer"></div>
+  
+</main>
+</div>
+
+<!-- Modal Size Decreased - Changed to modal-md-custom -->
+<div class="modal fade" id="orderModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-md-custom">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h5 class="modal-title" id="modalTitle">Order Details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="modalBody" style="overflow-x: auto; max-height: 65vh;">Loading...</div>
+      <div class="modal-footer py-2">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+        <button class="btn btn-primary btn-sm" id="exportModalBtn">Export Details</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="assests/config.js"></script>
+<script>
+// ======================== GLOBALS ========================
+let currentProducts = [];
+let currentFilters = { start_date: '', end_date: '', user_ids: null };
+let currentModalData = null;
+let allUsers = [];
+let customerCache = {};
+let userCache = {};
+
+const alertDiv = document.getElementById('alert-placeholder');
+const startDate = document.getElementById('startDate');
+const endDate = document.getElementById('endDate');
+const btnToday = document.getElementById('btnToday');
+const userCheckboxGroup = document.getElementById('userCheckboxGroup');
+const userSearchInput = document.getElementById('userSearchInput');
+const generateBtn = document.getElementById('btn-generate');
+const refreshBtn = document.getElementById('btn-refresh');
+const exportBtn = document.getElementById('btn-export');
+const printBtn = document.getElementById('btn-print');
+const productSearch = document.getElementById('productSearch');
+const rowsPerPageSelect = document.getElementById('rowsPerPage');
+const tbody = document.getElementById('loadPassTableBody');
+const paginationUl = document.getElementById('pagination');
+const loadingSpinner = document.getElementById('loadingSpinner');
+
+const modal = new bootstrap.Modal(document.getElementById('orderModal'));
+const modalTitle = document.getElementById('modalTitle');
+const modalBody = document.getElementById('modalBody');
+const exportModalBtn = document.getElementById('exportModalBtn');
+
+let currentPage = 1;
+let rowsPerPage = 10;
+let filteredProducts = [];
+
+function showAlert(msg, type = "success", timeout = 3000) {
+  const wrap = document.createElement("div");
+  wrap.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show">${msg}<button class="btn-close" data-bs-dismiss="alert"></button></div>`;
+  alertDiv.append(wrap);
+  if (timeout) setTimeout(() => wrap.remove(), timeout);
+}
+
+function formatDate(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth()+1).padStart(2,'0');
+  const d = String(date.getDate()).padStart(2,'0');
+  return `${y}-${m}-${d}`;
+}
+
+function setDefaultDates() {
+  const today = new Date();
+  startDate.value = formatDate(today);
+  endDate.value = formatDate(today);
+}
+
+// Today button handler
+function setTodayDate() {
+  const today = new Date();
+  const todayStr = formatDate(today);
+  startDate.value = todayStr;
+  endDate.value = todayStr;
+  generateLoadPassReport();
+}
+
+function getSelectedUserIds() {
+  const checkboxes = document.querySelectorAll('#userCheckboxGroup input.user-check:checked');
+  const selected = Array.from(checkboxes).map(cb => cb.value).filter(v => v !== "");
+  return selected.length ? selected.join(",") : null;
+}
+
+function renderUserList(users, searchTerm = "") {
+  const term = searchTerm.toLowerCase().trim();
+  let filteredUsers = users;
+  if (term) {
+    filteredUsers = users.filter(u => 
+      (u.username || u.email || "").toLowerCase().includes(term)
+    );
+  }
+  let html = `<div class="form-check">
+                <input class="form-check-input" type="checkbox" value="" id="userAll" checked>
+                <label class="form-check-label" for="userAll">All Users</label>
+              </div>`;
+  filteredUsers.forEach(u => {
+    html += `<div class="form-check">
+              <input class="form-check-input user-check" type="checkbox" value="${u.id}" id="user_${u.id}">
+              <label class="form-check-label" for="user_${u.id}">${escapeHtml(u.username || u.email)}</label>
+            </div>`;
+  });
+  userCheckboxGroup.innerHTML = html;
+  
+  const allCheckbox = document.getElementById('userAll');
+  if (allCheckbox) {
+    allCheckbox.addEventListener('change', function(e) {
+      const allChecked = e.target.checked;
+      document.querySelectorAll('.user-check').forEach(cb => {
+        cb.checked = allChecked;
+      });
+    });
+  }
+  document.querySelectorAll('.user-check').forEach(cb => {
+    cb.addEventListener('change', function() {
+      const anyUserChecked = document.querySelectorAll('.user-check:checked').length > 0;
+      if (allCheckbox && allCheckbox.checked && anyUserChecked) {
+        if (!this.checked) allCheckbox.checked = false;
+      }
+    });
+  });
+}
+
+async function loadUsers() {
+  try {
+    const res = await fetch(`${API_BASE}users/`);
+    if (res.ok) {
+      const users = await res.json();
+      allUsers = users;
+      renderUserList(users, "");
+      if (userSearchInput) {
+        userSearchInput.addEventListener('input', (e) => {
+          renderUserList(allUsers, e.target.value);
+        });
+      }
+    }
+  } catch(e) { console.error(e); }
+}
+
+async function getCustomerName(customerId) {
+  if (!customerId) return "Walk-in Customer";
+  if (customerCache[customerId]) return customerCache[customerId];
+  
+  try {
+    const res = await fetch(`${API_BASE}customers/${customerId}`);
+    if (res.ok) {
+      const customer = await res.json();
+      customerCache[customerId] = customer.name;
+      return customer.name;
+    }
+  } catch(e) {
+    console.error(`Error fetching customer ${customerId}:`, e);
+  }
+  customerCache[customerId] = `Customer #${customerId}`;
+  return customerCache[customerId];
+}
+
+async function getUserName(userId) {
+  if (!userId) return "Unknown User";
+  if (userCache[userId]) return userCache[userId];
+  
+  try {
+    const res = await fetch(`${API_BASE}users/${userId}`);
+    if (res.ok) {
+      const user = await res.json();
+      userCache[userId] = user.full_name || user.username || user.email;
+      return userCache[userId];
+    }
+  } catch(e) {
+    console.error(`Error fetching user ${userId}:`, e);
+  }
+  userCache[userId] = `User #${userId}`;
+  return userCache[userId];
+}
+
+function updatePrintTable() {
+  const container = document.getElementById('printReportContainer');
+  if (!container) return;
+  
+  const products = filteredProducts;
+  const start = currentFilters.start_date || '';
+  const end = currentFilters.end_date || '';
+  
+  let html = `
+    <div class="print-header">
+      <h3>Load Pass Report</h3>
+      <p>Period: ${start} to ${end} | Generated: ${new Date().toLocaleString()}</p>
+    </div>
+    <table class="print-table">
+      <thead>
+        <tr><th>Sr No.</th><th>Product Name</th><th>Qty</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+  `;
+  
+  if (!products.length) {
+    html += `<tr><td colspan="4" style="text-align:center;">No pending products found</td></tr>`;
+  } else {
+    for (let idx = 0; idx < products.length; idx++) {
+      const prod = products[idx];
+      const qty = parseFloat(prod.total_quantity || 0).toFixed(2);
+      html += `
+        <tr>
+          <td>${idx + 1}</td>
+          <td style="text-align:left;">${escapeHtml(prod.product_name)}</td>
+          <td>${qty}</td>
+          <td></td>
+        </tr>
+      `;
+    }
+  }
+  
+  html += `</tbody>${'</table>'}`;
+  container.innerHTML = html;
+}
+
+async function generateLoadPassReport() {
+  const start = startDate.value;
+  const end = endDate.value;
+  if (!start || !end) {
+    showAlert("Please select both start and end dates", "warning");
+    return;
+  }
+  showLoading(true);
+  try {
+    let url = `${API_BASE}load-pass/?start_date=${start}&end_date=${end}`;
+    const userIds = getSelectedUserIds();
+    if (userIds) url += `&user_ids=${userIds}`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Failed to fetch load pass data");
+    const data = await response.json();
+    currentProducts = data.products || [];
+    currentFilters = { start_date: start, end_date: end, user_ids: userIds };
+    
+    const totalProducts = currentProducts.length;
+    const totalPendingQty = currentProducts.reduce((s,p) => s + (parseFloat(p.total_quantity)||0), 0);
+    document.getElementById('totalProductsCount').innerText = totalProducts;
+    document.getElementById('totalPendingQty').innerText = totalPendingQty.toFixed(2);
+    document.getElementById('reportPeriod').innerHTML = `${start} → ${end}`;
+    
+    currentPage = 1;
+    applyProductFilter();
+  } catch (err) {
+    console.error(err);
+    showAlert("Error generating Load Pass report", "danger");
+    currentProducts = [];
+    filteredProducts = [];
+    updatePrintTable();
+    document.getElementById('totalProductsCount').innerText = "0";
+    document.getElementById('totalPendingQty').innerText = "0";
+  } finally {
+    showLoading(false);
+  }
+}
+
+function applyProductFilter() {
+  const term = productSearch.value.toLowerCase();
+  filteredProducts = currentProducts.filter(p =>
+    p.product_name.toLowerCase().includes(term) ||
+    p.product_id.toString().includes(term)
+  );
+  currentPage = 1;
+  renderProductTable();
+  updatePrintTable();
+}
+
+function renderProductTable() {
+  const start = (currentPage-1) * rowsPerPage;
+  const pageData = filteredProducts.slice(start, start+rowsPerPage);
+  if (!pageData.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="text-center">No products found</td></tr>';
+    renderPagination(0);
+    return;
+  }
+  let html = '';
+  pageData.forEach((p, idx) => {
+    html += `
+      <tr class="load-pass-product-row" data-product-id="${p.product_id}" data-product-name="${escapeHtml(p.product_name)}">
+        <td>${start+idx+1}</td>
+        <td style="display:none;">${p.product_id}</td>
+        <td>${escapeHtml(p.product_name)}</td>
+        <td>${parseFloat(p.total_quantity).toFixed(2)}</td>
+        <td><button class="btn btn-sm btn-info view-orders-btn" data-product-id="${p.product_id}" data-product-name="${escapeHtml(p.product_name)}"><i class="bi bi-eye"></i> View Orders</button></td>
+      </tr>
+    `;
+  });
+  tbody.innerHTML = html;
+  
+  document.querySelectorAll('.load-pass-product-row').forEach(row => {
+    const pid = row.getAttribute('data-product-id');
+    const pname = row.getAttribute('data-product-name');
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('.view-orders-btn')) return;
+      showOrderDetails(pid, pname);
+    });
+  });
+  document.querySelectorAll('.view-orders-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pid = btn.getAttribute('data-product-id');
+      const pname = btn.getAttribute('data-product-name');
+      showOrderDetails(pid, pname);
+    });
+  });
+  const totalPages = Math.ceil(filteredProducts.length / rowsPerPage);
+  renderPagination(totalPages);
+}
+
+function renderPagination(totalPages) {
+  if (totalPages <= 1) { paginationUl.innerHTML = ''; return; }
+  let html = '';
+  for (let i=1; i<=totalPages; i++) {
+    html += `<li class="page-item ${i===currentPage ? 'active' : ''}"><a class="page-link" href="#" data-page="${i}">${i}</a></li>`;
+  }
+  paginationUl.innerHTML = html;
+  paginationUl.querySelectorAll('.page-link').forEach(link => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      const page = parseInt(link.getAttribute('data-page'));
+      if (!isNaN(page)) { currentPage = page; renderProductTable(); }
+    });
+  });
+}
+
+async function showOrderDetails(productId, productName) {
+  modalTitle.innerText = `Pending Orders for ${productName}`;
+  modalBody.innerHTML = '<div class="text-center"><div class="spinner-border text-primary"></div> Loading orders...</div>';
+  modal.show();
+  try {
+    let url = `${API_BASE}load-pass/product/${productId}/orders?start_date=${currentFilters.start_date}&end_date=${currentFilters.end_date}`;
+    if (currentFilters.user_ids) url += `&user_ids=${currentFilters.user_ids}`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Failed to fetch order items");
+    const data = await response.json();
+    const orderItems = data.orders || [];
+    
+    if (!orderItems.length) {
+      modalBody.innerHTML = '<div class="alert alert-warning">No pending orders found for this product.</div>';
+      currentModalData = null;
+      return;
+    }
+    
+    const uniqueOrderIds = [...new Set(orderItems.map(item => item.sales_order_id))];
+    const fullOrders = [];
+    
+    for (const orderId of uniqueOrderIds) {
+      try {
+        const orderRes = await fetch(`${API_BASE}sales-orders/${orderId}`);
+        if (orderRes.ok) {
+          const fullOrder = await orderRes.json();
+          
+          let customerName = "Walk-in Customer";
+          if (fullOrder.customer_id) {
+            customerName = await getCustomerName(fullOrder.customer_id);
+          }
+          
+          let userName = "Unknown User";
+          if (fullOrder.user_id) {
+            userName = await getUserName(fullOrder.user_id);
+          }
+          
+          const filteredItems = (fullOrder.items || []).filter(item => item.product_id == productId);
+          
+          if (filteredItems.length > 0) {
+            fullOrders.push({
+              id: fullOrder.id,
+              order_date: fullOrder.order_date,
+              customer_name: customerName,
+              user_name: userName,
+              customer_id: fullOrder.customer_id,
+              user_id: fullOrder.user_id,
+              items: filteredItems,
+              grand_total: filteredItems.reduce((sum, it) => sum + parseFloat(it.total_price || 0), 0)
+            });
+          }
+        } else {
+          const itemsForOrder = orderItems.filter(item => item.sales_order_id == orderId);
+          let customerName = itemsForOrder[0]?.customer_name || "Unknown Customer";
+          let userName = itemsForOrder[0]?.user_name || "Unknown User";
+          
+          fullOrders.push({
+            id: orderId,
+            order_date: itemsForOrder[0]?.order_date || new Date().toISOString(),
+            customer_name: customerName,
+            user_name: userName,
+            items: itemsForOrder.map(it => ({
+              id: it.id,
+              product_id: productId,
+              product_name: productName,
+              quantity: it.quantity,
+              unit_price: it.unit_price,
+              total_price: it.total_price
+            })),
+            grand_total: itemsForOrder.reduce((sum, it) => sum + parseFloat(it.total_price || 0), 0)
+          });
+        }
+      } catch (err) {
+        console.error(`Error fetching order ${orderId}:`, err);
+      }
+    }
+    
+    fullOrders.sort((a, b) => new Date(b.order_date) - new Date(a.order_date));
+    
+    currentModalData = { productName, orders: fullOrders, productId };
+    renderModalWithCustomerDetails(fullOrders, productName);
+  } catch (err) {
+    console.error(err);
+    modalBody.innerHTML = '<div class="alert alert-danger">Error loading order details.</div>';
+    currentModalData = null;
+  }
+}
+
+function renderModalWithCustomerDetails(orders, productName) {
+  if (!orders.length) {
+    modalBody.innerHTML = '<div class="alert alert-warning">No order details available.</div>';
+    return;
+  }
+  
+  let totalQty = 0, totalValue = 0;
+  orders.forEach(order => {
+    order.items.forEach(item => {
+      totalQty += parseFloat(item.quantity);
+      totalValue += parseFloat(item.total_price);
+    });
+  });
+  
+  let html = `
+    <div class="mb-2 p-2 bg-light rounded">
+      <div class="row">
+        <div class="col-md-5"><strong>Product:</strong> ${escapeHtml(productName)}</div>
+        <div class="col-md-3"><strong>Total Qty:</strong> <span class="text-primary fw-bold">${totalQty.toFixed(2)}</span></div>
+        <div class="col-md-4"><strong>Total Value:</strong> Rs <span class="text-success fw-bold">${totalValue.toFixed(2)}</span></div>
+      </div>
+    </div>
+    <div class="accordion" id="ordersAccordion">`;
+  
+  orders.forEach((order, idx) => {
+    html += `
+      <div class="accordion-item">
+        <h2 class="accordion-header">
+          <button class="accordion-button ${idx !== 0 ? 'collapsed' : ''}" type="button" data-bs-toggle="collapse" data-bs-target="#collapse-${order.id}" aria-expanded="${idx === 0 ? 'true' : 'false'}">
+            <div class="d-flex justify-content-between w-100 me-2 flex-wrap gap-1" style="font-size:0.8rem;">
+              <span><strong>#${order.id}</strong></span>
+              <span><i class="bi bi-calendar3"></i> ${new Date(order.order_date).toLocaleDateString()}</span>
+              <span><i class="bi bi-person"></i> ${escapeHtml(order.customer_name)}</span>
+              <span><i class="bi bi-person-badge"></i> ${escapeHtml(order.user_name)}</span>
+              <span class="text-success">Rs ${parseFloat(order.grand_total).toFixed(2)}</span>
+            </div>
+          </button>
+        </h2>
+        <div id="collapse-${order.id}" class="accordion-collapse collapse ${idx === 0 ? 'show' : ''}" data-bs-parent="#ordersAccordion">
+          <div class="accordion-body p-0">
+            <table class="table table-bordered mb-0 table-sm">
+              <thead class="table-light">
+                <tr><th>Product</th><th>Qty</th><th>Unit Price</th><th>Total</th><th>Action</th></tr>
+              </thead>
+              <tbody>`;
+    
+    order.items.forEach(item => {
+      const itemId = item.id;
+      html += `
+        <tr data-item-id="${itemId}" data-order-id="${order.id}">
+          <td>${escapeHtml(item.product_name || productName)}</td>
+          <td><input type="number" step="0.01" class="form-control form-control-sm edit-qty" value="${parseFloat(item.quantity).toFixed(2)}" style="width:80px;"></td>
+          <td class="unit-price">${parseFloat(item.unit_price).toFixed(2)}</td>
+          <td class="item-total">${parseFloat(item.total_price).toFixed(2)}</td>
+          <td><button class="btn btn-sm btn-primary save-qty-btn" data-item-id="${itemId}"><i class="bi bi-save"></i> Save</button></td>
+        </tr>
+      `;
+    });
+    
+    html += `
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  });
+  
+  html += `</div>`;
+  modalBody.innerHTML = html;
+  
+  document.querySelectorAll('.save-qty-btn').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      const itemId = btn.getAttribute('data-item-id');
+      const row = btn.closest('tr');
+      const qtyInput = row.querySelector('.edit-qty');
+      const newQty = parseFloat(qtyInput.value);
+      if (isNaN(newQty) || newQty <= 0) {
+        showAlert("Quantity must be greater than 0", "warning");
+        return;
+      }
+      const unitPrice = parseFloat(row.querySelector('.unit-price').innerText);
+      const newTotal = newQty * unitPrice;
+      row.querySelector('.item-total').innerText = newTotal.toFixed(2);
+      await updateOrderItemQuantity(itemId, newQty, unitPrice, newTotal);
+      await refreshModalAfterUpdate();
+    });
+  });
+}
+
+async function updateOrderItemQuantity(itemId, newQty, unitPrice, newTotal) {
+  try {
+    const getRes = await fetch(`${API_BASE}sales-order-items/${itemId}`);
+    if (!getRes.ok) throw new Error("Failed to fetch item");
+    const item = await getRes.json();
+    const updateData = {
+      sales_order_id: item.sales_order_id,
+      product_id: item.product_id,
+      unit_id: item.unit_id,
+      quantity: newQty,
+      unit_price: unitPrice,
+      total_price: newTotal
+    };
+    const putRes = await fetch(`${API_BASE}sales-order-items/${itemId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updateData)
+    });
+    if (!putRes.ok) throw new Error("Failed to update item");
+    showAlert("Quantity updated successfully", "success");
+  } catch (err) {
+    console.error(err);
+    showAlert("Error updating quantity", "danger");
+  }
+}
+
+async function refreshModalAfterUpdate() {
+  if (currentModalData) {
+    await showOrderDetails(currentModalData.productId, currentModalData.productName);
+    await generateLoadPassReport();
+  }
+}
+
+function handlePrint() {
+  updatePrintTable();
+  setTimeout(() => { window.print(); }, 100);
+}
+
+function exportSummaryReport() {
+  if (!currentProducts.length) { showAlert("No data to export", "warning"); return; }
+  const wsData = currentProducts.map((p, idx) => ({
+    "Sr. No.": idx+1,
+    "Product ID": p.product_id,
+    "Product Name": p.product_name,
+    "Pending Quantity": parseFloat(p.total_quantity).toFixed(2)
+  }));
+  const ws = XLSX.utils.json_to_sheet(wsData);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Load Pass Summary");
+  XLSX.writeFile(wb, `LoadPass_Summary_${currentFilters.start_date}_to_${currentFilters.end_date}.xlsx`);
+  showAlert("Summary exported");
+}
+
+function exportModalDetails() {
+  if (!currentModalData || !currentModalData.orders) { 
+    showAlert("No details to export", "warning"); 
+    return; 
+  }
+  const { productName, orders } = currentModalData;
+  const flatRows = [];
+  orders.forEach(order => {
+    order.items.forEach(item => {
+      flatRows.push({
+        "Order ID": order.id,
+        "Order Date": new Date(order.order_date).toLocaleString(),
+        "Customer": order.customer_name,
+        "User": order.user_name,
+        "Product": item.product_name || productName,
+        "Quantity": parseFloat(item.quantity).toFixed(2),
+        "Unit Price": parseFloat(item.unit_price).toFixed(2),
+        "Total Price": parseFloat(item.total_price).toFixed(2)
+      });
+    });
+  });
+  const ws = XLSX.utils.json_to_sheet(flatRows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, `LoadPass_${productName}`);
+  XLSX.writeFile(wb, `LoadPass_Orders_${productName}_${currentFilters.start_date}_to_${currentFilters.end_date}.xlsx`);
+  showAlert("Order details exported");
+}
+
+function showLoading(show) {
+  loadingSpinner.style.display = show ? 'block' : 'none';
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return str.replace(/[&<>]/g, function(m) {
+    if (m === '&') return '&amp;';
+    if (m === '<') return '&lt;';
+    if (m === '>') return '&gt;';
+    return m;
+  });
+}
+
+function setupEventListeners() {
+  generateBtn.addEventListener('click', generateLoadPassReport);
+  refreshBtn.addEventListener('click', generateLoadPassReport);
+  exportBtn.addEventListener('click', exportSummaryReport);
+  printBtn.addEventListener('click', handlePrint);
+  btnToday.addEventListener('click', setTodayDate);
+  productSearch.addEventListener('input', () => { currentPage=1; applyProductFilter(); });
+  rowsPerPageSelect.addEventListener('change', (e) => { rowsPerPage = parseInt(e.target.value); currentPage=1; applyProductFilter(); });
+  exportModalBtn.addEventListener('click', exportModalDetails);
+  
+  const sidebar = document.getElementById('sidebar');
+  const sidebarToggleBtn = document.getElementById('sidebarToggle');
+  const sidebarOverlay = document.getElementById('sidebar-overlay');
+  sidebarToggleBtn.onclick = () => sidebar.classList.toggle("show");
+  sidebarOverlay.onclick = () => sidebar.classList.remove("show");
+}
+
+function loadSidebar() {
+  fetch('sidebar.html')
+    .then(res => res.text())
+    .then(data => {
+      document.getElementById('sidebar').innerHTML = data;
+      setTimeout(() => {
+        const loadPassLink = document.querySelector('#sidebar .nav-link[href="load_pass.html"]');
+        if (loadPassLink) loadPassLink.classList.add('active');
+      }, 100);
+    })
+    .catch(err => console.error('Sidebar error:', err));
+}
+
+async function init() {
+  setDefaultDates();
+  await loadUsers();
+  setupEventListeners();
+  loadSidebar();
+  await generateLoadPassReport();
+}
+
+init();
+</script>
+</body>
+</html>

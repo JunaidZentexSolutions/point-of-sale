@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>POS — Suppliers</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+<style>
+body { background:#f5f6fa; font-family:"Segoe UI",sans-serif; overflow-x:hidden; margin:0; }
+
+/* === VERTICAL SCROLLABLE SIDEBAR === */
+/* Sidebar */
+/* ================= SIDEBAR ================= */
+
+#sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 100vh;
+  background: #0d6efd;
+  color: #fff;
+  z-index: 1100; /* 👈 force above everything */
+  display: flex;
+  flex-direction: column;
+  transform: translateX(0);
+  transition: transform .35s ease;
+  overflow: hidden; /* 👈 IMPORTANT */
+}
+
+/* Sidebar header */
+#sidebar .sidebar-header {
+  padding: 1rem;
+  font-weight: bold;
+  text-align: center;
+  border-bottom: 1px solid rgba(255,255,255,.2);
+  flex-shrink: 0;
+}
+
+/* Nav container */
+#sidebar .nav-wrapper {
+  flex: 1;
+  overflow-y: auto;   /* 👈 allow scroll */
+  padding: .5rem 0;
+}
+
+/* Nav links */
+#sidebar .nav-link {
+  color: #fff;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  font-size: .95rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+#sidebar .nav-link:hover,
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.2);
+
+}
+
+/* ================= MOBILE / MD ================= */
+
+@media (max-width: 992px) {
+  #sidebar {
+    transform: translateX(0); /* HIDDEN */
+  }
+
+  #sidebar.show {
+    transform: translateX(-100%);     /* SHOW */
+  }
+}
+
+/* ================= OVERLAY ================= */
+
+#sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.35);
+  z-index: 1040;
+}
+
+#sidebar.show ~ #sidebar-overlay {
+  display: block;
+}
+
+/* ================= MAIN CONTENT ================= */
+
+#main-content {
+  margin-left: 240px;
+  transition: margin-left .35s ease;
+}
+
+@media (max-width: 992px) {
+  #main-content {
+    margin-left: 0;
+  }
+}
+/* === NAVBAR === */
+.navbar {
+  background:#fff;
+  box-shadow:0 2px 6px rgba(0,0,0,.1);
+  position:sticky; top:0; z-index:1030; flex-wrap:wrap;
+}
+#top-actions { display:flex; align-items:center; gap:8px; margin-left:auto; }
+#sidebarToggle { display:none; }
+@media(max-width:992px){ #sidebarToggle { display:inline-flex !important; order:1; margin-left:5px; } }
+
+/* === CARDS + TABLES === */
+.card { border:none; border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,.08); }
+.table thead th { background:#dbe9ff; font-weight:900; font-family:"Segoe UI",sans-serif; font-size:0.9rem; color:#0d3a66; }
+.table-hover tbody tr:hover { background-color:#e6f0ff; transition: background-color .2s; }
+.btn-primary, .btn-danger { border-radius:8px; font-weight:500; font-size:0.875rem; }
+.form-control, .form-select { border-radius:8px; font-size:0.875rem; }
+.modal-content { border-radius:14px; box-shadow:0 6px 20px rgba(0,0,0,.15); }
+.modal-header { background:#f8f9fb; border-bottom:1px solid #e5e5e5; }
+.alert { border-radius:8px; animation:pop .3s ease; font-size:0.875rem; }
+@keyframes pop { from {transform:scale(.95); opacity:0;} to {transform:scale(1); opacity:1;} }
+.btn-action { transition: transform .2s; }
+.btn-action:hover { transform:scale(1.1); }
+.pagination { justify-content:flex-end; }
+/* Active Link Styling */
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.3);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  font-weight: 600;
+  position: relative;
+}
+
+#sidebar .nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 60%;
+  background: white;
+  border-radius: 0 2px 2px 0;
+}
+
+/* Hover effect for all links */
+#sidebar .nav-link:hover {
+  background: rgba(255,255,255,.2);
+ 
+}
+/* === MODAL ERROR MESSAGE === */
+#error-message { color:red; font-size:0.85rem; margin-top:5px; display:none; }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div id="sidebar"></div>
+<div id="sidebar-overlay"></div>
+
+<!-- Main Content -->
+<div id="main-content">
+<nav class="navbar px-3 d-flex justify-content-between align-items-center">
+  <span class="navbar-brand fw-bold">Suppliers</span>
+  <div id="top-actions">
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#supplierModal" id="btn-new">
+      <i class="bi bi-plus-circle"></i> New
+    </button>
+    <button class="btn btn-outline-primary" id="btn-refresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+    <button class="btn btn-outline-primary" id="sidebarToggle"><i class="bi bi-list"></i></button>
+  </div>
+</nav>
+
+<main class="container py-4">
+  <div id="alert-placeholder"></div>
+  <div class="card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h4 class="fw-bold mb-0">Supplier List</h4>
+    </div>
+    <div class="d-flex justify-content-end mb-3 gap-2 flex-wrap">
+      <input type="text" id="searchInput" class="form-control" placeholder="Search by Name" style="width:200px;">
+     <select id="rowsPerPage" class="form-select" style="width:100px;">
+  <option value="10" selected>10</option>
+  <option value="50">50</option>
+  <option value="100">100</option>
+  <option value="250">250</option>
+  <option value="500">500</option>
+  <option value="750">750</option>
+  <option value="1000">1000</option>
+</select>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Name</th>
+            <th>Phone</th>
+            <th>Address</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="suppliers-tbody"></tbody>
+      </table>
+    </div>
+    <nav><ul class="pagination" id="pagination"></ul></nav>
+  </div>
+</main>
+</div>
+
+<!-- Supplier Modal -->
+<div class="modal fade" id="supplierModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <form id="supplierForm" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalTitle">New Supplier</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="supplierId">
+        <div class="mb-3">
+          <label class="form-label">Supplier Name</label>
+          <input type="text" id="supplierName" class="form-control" required>
+          <div class="error-msg" id="nameError"></div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Phone</label>
+          <input type="text" id="phone" class="form-control" maxlength="11" required>
+          <div class="error-msg" id="phoneError"></div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Address</label>
+          <input type="text" id="address" class="form-control" required>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i> Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="assests/config.js"></script>
+<script>
+
+
+const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+if (!permissions.includes("suppliers_view")) {
+    window.location.href = "unauthorized.html";
+}
+
+
+fetch('sidebar.html')
+    .then(response => response.text())
+    .then(data => {
+        document.getElementById('sidebar').innerHTML = data;
+
+        // 🔐 PERMISSION LOGIC (IMPORTANT)
+        const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+        document.querySelectorAll("#sidebar [data-permission]").forEach(item => {
+            const requiredPermission = item.getAttribute("data-permission");
+
+            if (!permissions.includes(requiredPermission)) {
+                item.style.display = "none";
+            }
+        });
+    })
+    .catch(error => console.error('Sidebar load error:', error));
+
+
+
+
+
+
+// Function to set active link based on current page
+function setActiveSidebarLink() {
+  // Get current page filename
+  const currentPage = window.location.pathname.split('/').pop();
+  
+  const navLinks = document.querySelectorAll('#sidebar .nav-link');
+  
+  navLinks.forEach(link => {
+    const linkHref = link.getAttribute('href');
+    
+    // Check if current page matches link href
+    if (linkHref === currentPage) {
+      link.classList.add('active');
+    } else {
+      link.classList.remove('active');
+    }
+  });
+}
+
+// Use this code after sidebar is loaded
+fetch('sidebar.html')
+  .then(response => response.text())
+  .then(data => {
+    document.getElementById('sidebar').innerHTML = data;
+    
+    // Set active link after sidebar is loaded
+    setTimeout(setActiveSidebarLink, 100);
+  })
+  .catch(error => {
+    console.error('Sidebar load error:', error);
+  });
+
+
+
+
+
+
+
+    
+//const API_BASE="http://127.0.0.1:8000/";
+let suppliersData=[],currentPage=1;
+const tbody=document.getElementById("suppliers-tbody");
+const supplierForm=document.getElementById("supplierForm");
+const supplierModal=new bootstrap.Modal(document.getElementById("supplierModal"));
+const alertPlaceholder=document.getElementById("alert-placeholder");
+const sidebar=document.getElementById("sidebar");
+const sidebarToggle=document.getElementById("sidebarToggle");
+const sidebarOverlay=document.getElementById("sidebar-overlay");
+
+const nameError=document.getElementById("nameError");
+const phoneError=document.getElementById("phoneError");
+
+// Sidebar toggle
+sidebarToggle.addEventListener("click",()=>{ sidebar.classList.toggle("show"); });
+sidebarOverlay.addEventListener("click",()=>{ sidebar.classList.remove("show"); });
+
+function showAlert(msg,type="success",timeout=3000){
+  const wrap=document.createElement("div");
+  wrap.innerHTML=`<div class="alert alert-${type} alert-dismissible fade show">${msg}<button class="btn-close" data-bs-dismiss="alert"></button></div>`;
+  alertPlaceholder.append(wrap);
+  if(timeout) setTimeout(()=>wrap.remove(),timeout);
+}
+
+function escapeHtml(txt){ return txt?.replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m]))||""; }
+
+async function fetchSuppliers(){
+  try{
+    const res=await fetch(`${API_BASE}suppliers/`);
+    if(!res.ok) throw new Error(`HTTP ${res.status}`);
+    suppliersData=await res.json();
+    renderSuppliers();
+  }catch(err){ 
+    console.error("Fetch error:", err);
+    showAlert("Failed to load suppliers","danger"); 
+  }
+}
+
+function renderSuppliers(){
+  const filter=document.getElementById("searchInput").value.toLowerCase();
+  const rows=parseInt(document.getElementById("rowsPerPage").value);
+  const filtered=suppliersData.filter(s=>s.name.toLowerCase().includes(filter));
+  const totalPages=Math.ceil(filtered.length/rows);
+  if(currentPage>totalPages) currentPage=totalPages||1;
+  const start=(currentPage-1)*rows;
+  tbody.innerHTML="";
+  filtered.slice(start,start+rows).forEach((s,i)=>{
+    tbody.innerHTML+=`
+      <tr>
+        <td>${start+i+1}</td>
+        <td>${escapeHtml(s.name)}</td>
+        <td>${escapeHtml(s.phone||"-")}</td>
+        <td>${escapeHtml(s.address||"-")}</td>
+        <td class="d-flex gap-1">
+          <button class="btn btn-sm btn-outline-primary" onclick="editSupplier(${s.id})"><i class="bi bi-pencil"></i> Edit</button>
+        </td>
+      </tr>`;
+  });
+  renderPagination(Math.ceil(filtered.length/rows));
+}
+
+function renderPagination(total){
+  const p=document.getElementById("pagination");
+  p.innerHTML="";
+  for(let i=1;i<=total;i++){
+    const li=document.createElement("li");
+    li.className=`page-item ${i===currentPage?'active':''}`;
+    li.innerHTML=`<a href="#" class="page-link">${i}</a>`;
+    li.querySelector("a").addEventListener("click",e=>{ e.preventDefault(); currentPage=i; renderSuppliers(); });
+    p.appendChild(li);
+  }
+}
+
+async function editSupplier(id){
+  try {
+    const res=await fetch(`${API_BASE}suppliers/${id}/`);
+    if(!res.ok) throw new Error(`HTTP ${res.status}`);
+    const s=await res.json();
+    document.getElementById("supplierId").value=s.id;
+    document.getElementById("supplierName").value=s.name;
+    document.getElementById("phone").value=s.phone||"";
+    document.getElementById("address").value=s.address||"";
+    document.getElementById("modalTitle").textContent="Edit Supplier";
+    clearErrors();
+    
+    // Focus on name field when editing
+    setTimeout(() => {
+      document.getElementById("supplierName").focus();
+    }, 100);
+    
+    supplierModal.show();
+  } catch(err) {
+    console.error("Edit error:", err);
+    showAlert("Failed to load supplier details","danger");
+  }
+}
+
+function clearErrors(){ 
+  nameError.style.display="none"; 
+  phoneError.style.display="none"; 
+}
+
+supplierForm.onsubmit=async e=>{
+  e.preventDefault(); 
+  clearErrors();
+  
+  const id=document.getElementById("supplierId").value;
+  const name=document.getElementById("supplierName").value.trim();
+  const phone=document.getElementById("phone").value.trim();
+  const address=document.getElementById("address").value.trim();
+
+  let valid=true;
+
+  if(!name){ 
+    nameError.textContent="Name is required"; 
+    nameError.style.display="block"; 
+    valid=false; 
+  }
+  
+  if(!phone){ 
+    phoneError.textContent="Phone is required"; 
+    phoneError.style.display="block"; 
+    valid=false; 
+  }
+  else if(!/^\d{11}$/.test(phone)){ 
+    phoneError.textContent="Phone must be 11 digits numeric"; 
+    phoneError.style.display="block"; 
+    valid=false; 
+  }
+
+  // Check for duplicate name
+  if(suppliersData.some(s=>s.name.toLowerCase()===name.toLowerCase() && s.id!=id)){ 
+    nameError.textContent="Name already exists"; 
+    nameError.style.display="block"; 
+    valid=false; 
+  }
+  
+  // Check for duplicate phone
+  if(suppliersData.some(s=>s.phone===phone && s.id!=id)){ 
+    phoneError.textContent="Phone already exists"; 
+    phoneError.style.display="block"; 
+    valid=false; 
+  }
+
+  if(!valid) return;
+
+  // Send ALL required fields according to your schema
+  const data={
+    name, 
+    phone,
+    address: address || null,
+    contact_person: null,  // Required by schema
+    email: null,           // Required by schema
+    is_active: true
+  };
+  
+  const method=id?"PUT":"POST";
+  const url=id?`${API_BASE}suppliers/${id}`:`${API_BASE}suppliers/`;
+  
+  try {
+    console.log("Sending data:", data);
+    console.log("URL:", url);
+    console.log("Method:", method);
+    
+    const res=await fetch(url,{
+      method,
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(data)
+    });
+    
+    console.log("Response status:", res.status);
+    
+    if(!res.ok){ 
+      const errorText = await res.text();
+      console.error("Error response:", errorText);
+      let errorMsg = "Error saving supplier";
+      try {
+        const errorData = JSON.parse(errorText);
+        errorMsg = errorData.detail || errorMsg;
+      } catch(e) {}
+      showAlert(errorMsg,"danger"); 
+      return; 
+    }
+    
+    const result = await res.json();
+    console.log("Success response:", result);
+    
+    showAlert(id?"Supplier updated successfully":"Supplier added successfully");
+    supplierModal.hide(); 
+    fetchSuppliers();
+  } catch(err) {
+    console.error("Submission error:", err);
+    showAlert("Network error. Please try again.","danger");
+  }
+};
+
+// Keyboard Navigation Setup
+function setupKeyboardNavigation() {
+  const nameField = document.getElementById("supplierName");
+  const phoneField = document.getElementById("phone");
+  const addressField = document.getElementById("address");
+  
+  // Name field: Enter moves to phone
+  nameField.addEventListener("keydown", function(e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      phoneField.focus();
+    }
+  });
+  
+  // Phone field: Enter moves to address
+  phoneField.addEventListener("keydown", function(e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addressField.focus();
+    }
+  });
+  
+  // Address field: Enter submits form
+  addressField.addEventListener("keydown", function(e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      supplierForm.requestSubmit();
+    }
+  });
+}
+
+// Event Listeners
+document.getElementById("searchInput").addEventListener("input",()=>{ 
+  currentPage=1; 
+  renderSuppliers(); 
+});
+
+document.getElementById("rowsPerPage").addEventListener("change",()=>{ 
+  currentPage=1; 
+  renderSuppliers(); 
+});
+
+document.getElementById("btn-new").onclick=()=>{ 
+  supplierForm.reset(); 
+  document.getElementById("supplierId").value=""; 
+  document.getElementById("modalTitle").textContent="New Supplier"; 
+  clearErrors();
+  
+  // Focus on name field when opening new modal
+  setTimeout(() => {
+    document.getElementById("supplierName").focus();
+  }, 100);
+};
+
+document.getElementById("btn-refresh").onclick=fetchSuppliers;
+
+// Initialize
+fetchSuppliers();
+setupKeyboardNavigation();
+</script>
+</body>
+</html>

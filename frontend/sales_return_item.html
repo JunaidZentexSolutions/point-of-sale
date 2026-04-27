@@ -1,0 +1,1190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>POS — Sales Returns</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+  <style>
+    body { font-family:"Segoe UI",sans-serif; background:#f5f6fa; overflow-x:hidden; font-size:14px; color:#333; margin:0; }
+    
+    /* === SIDEBAR === */
+    #sidebar {
+      position:fixed; left:0; top:0; width:240px; height:100vh; 
+      background:#0d6efd; color:#fff; z-index:1050; transition:transform .4s; 
+      display:flex; flex-direction:column;
+    }
+    #sidebar.show { transform:translateX(0); }
+    #sidebar-overlay { display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.3); z-index:1040; }
+    #sidebar.show + #sidebar-overlay { display:block; }
+    
+    #sidebar .sidebar-header { padding:1rem; font-weight:700; text-align:center; border-bottom:1px solid rgba(255,255,255,.2); font-size:1rem; }
+    #sidebar .nav-wrapper { flex:1; overflow-y: auto; }
+    #sidebar .nav-link { color:#fff; padding:10px 20px; display:flex; align-items:center; font-size:0.95rem; font-weight:500; }
+    #sidebar .nav-link i { margin-right:8px; }
+    #sidebar .nav-link:hover, #sidebar .nav-link.active { background:rgba(255,255,255,0.2);  }
+    /* Active Link Styling */
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.3);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  font-weight: 600;
+  position: relative;
+}
+
+#sidebar .nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 60%;
+  background: white;
+  border-radius: 0 2px 2px 0;
+}
+
+/* Hover effect for all links */
+#sidebar .nav-link:hover {
+  background: rgba(255,255,255,.2);
+
+}
+    /* === MAIN CONTENT === */
+    #main-content { margin-left:240px; transition:margin-left .4s; }
+    
+    /* === NAVBAR === */
+    .navbar { background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.1); position:sticky; top:0; z-index:1030; flex-wrap:wrap; }
+    #top-actions { display:flex; align-items:center; gap:8px; margin-left:auto; }
+    #sidebarToggle { display:none; }
+    
+    /* === RESPONSIVE === */
+    @media(max-width:992px){ 
+      #sidebar{ transform:translateX(-100%);} 
+      #main-content{ margin-left:0; } 
+      #sidebarToggle{ display:inline-flex !important; } 
+    }
+    
+    .btn-primary, .btn-danger, .btn-outline-primary, .btn-warning { border-radius:8px; font-weight:500; font-size:0.875rem; display:flex; align-items:center; justify-content:center; gap:4px; padding:0.375rem 0.75rem; }
+    .form-control, .form-select { border-radius:8px; font-size:0.875rem; }
+    .table thead th { background:#dbe9ff; font-weight:900; font-family:"Segoe UI",sans-serif; font-size:0.9rem; color:#0d3a66; }
+    .table-hover tbody tr:hover { background:#e6f0ff; transition:background-color .2s; }
+    .card { border:none; border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,.08); }
+    .modal-content { border-radius:14px; box-shadow:0 6px 20px rgba(0,0,0,.15); font-family:"Segoe UI",sans-serif; }
+    .modal-header { background:#f8f9fb; border-bottom:1px solid #e5e5e5; font-weight:600; font-size:1rem; }
+    .alert { border-radius:8px; font-size:0.875rem; animation:pop .3s ease; }
+    @keyframes pop { from {transform:scale(.95); opacity:0;} to {transform:scale(1); opacity:1;} }
+    .error-msg { color:red; font-size:0.8rem; margin-top:2px; display:none; }
+    .pagination { justify-content:flex-end !important; }
+    
+    /* Custom Styles */
+    .return-badge { background:#dc3545; color:white; padding:3px 8px; border-radius:4px; font-size:0.8rem; }
+    .order-card { background:#e8f4ff; border-left:4px solid #0d6efd; }
+    .product-card { border:1px solid #dee2e6; border-radius:8px; padding:10px; }
+    .section-title { color:#0d6efd; border-bottom:2px solid #0d6efd; padding-bottom:5px; margin-bottom:15px; }
+    .customer-name-col { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    
+    /* Loading Spinner */
+    .spinner-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+    }
+    .spinner {
+      width: 50px;
+      height: 50px;
+      border: 5px solid #f3f3f3;
+      border-top: 5px solid #0d6efd;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Loading Spinner -->
+<div id="loadingSpinner" class="spinner-overlay" style="display: none;">
+  <div class="spinner"></div>
+</div>
+
+<!-- Sidebar -->
+<div id="sidebar">
+  <div class="sidebar-header">POS MENU</div>
+  <div class="nav-wrapper">
+    <ul class="nav flex-column">
+      <li class="nav-item"><a href="index.html" class="nav-link"><i class="bi bi-person-badge-fill me-2"></i> Users</a></li>
+      <li class="nav-item"><a href="company.html" class="nav-link"><i class="bi bi-building me-2"></i> Company</a></li>
+      <li class="nav-item"><a href="customer.html" class="nav-link"><i class="bi bi-people-fill me-2"></i> Customers</a></li>
+      <li class="nav-item"><a href="categories.html" class="nav-link"><i class="bi bi-tags-fill me-2"></i> Categories</a></li>
+      <li class="nav-item"><a href="supplier.html" class="nav-link"><i class="bi bi-truck me-2"></i> Suppliers</a></li>
+      <li class="nav-item"><a href="products.html" class="nav-link"><i class="bi bi-box-seam me-2"></i> Products</a></li>
+      <li class="nav-item mt-2"><a href="units.html" class="nav-link" data-key="units.html"><i class="bi bi-rulers me-2"></i> Units</a></li>
+      <li class="nav-item"><a href="role_permission.html" class="nav-link" data-key="role_permission.html"><i class="bi bi-shield-lock me-2"></i> Role Permissions</a></li>
+      <li class="nav-item"><a href="purchase_orders.html" class="nav-link"><i class="bi bi-cart-check me-2"></i> Purchase Orders</a></li>
+      <li class="nav-item"><a href="parchase_order_item.html" class="nav-link"><i class="bi bi-cart-check me-2"></i> Purchase Orders item</a></li>
+      <li class="nav-item"><a href="sales.html" class="nav-link"><i class="bi bi-file-earmark-text"></i> Sales Order item</a></li>
+      <li class="nav-item"><a href="sales_order.html" class="nav-link"><i class="bi bi-file-earmark-text"></i> Sales Orders</a></li>
+      <li class="nav-item"><a href="expense.html" class="nav-link"><i class="bi bi-cash-coin me-2"></i> Expenses</a></li>
+      <li class="nav-item"><a href="expense_categories.html" class="nav-link"><i class="bi bi-cash-coin me-2"></i> Expense Categories</a></li>
+      <li class="nav-item"><a href="sales_return.html" class="nav-link active"><i class="bi bi-arrow-return-left me-2"></i> Sales Returns</a></li>
+                  <li class="nav-item"><a href="reports.html" class="nav-link "><i class="bi bi-graph-up"></i> Reports</a></li>
+    </ul>
+  </div>
+</div>
+<div id="sidebar-overlay"></div>
+
+<!-- Main Content -->
+<div id="main-content">
+<nav class="navbar px-3 d-flex justify-content-between align-items-center">
+  <span class="navbar-brand fw-bold">Sales Returns</span>
+  <div id="top-actions">
+    <button class="btn btn-outline-primary" id="btn-refresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+    <button class="btn btn-outline-primary" id="sidebarToggle"><i class="bi bi-list"></i></button>
+  </div>
+</nav>
+
+<main class="container py-4">
+  <div id="alert-placeholder"></div>
+  
+  <!-- Search Order Section -->
+  <div class="card p-4 mb-4">
+    <h5 class="fw-bold section-title">Search Order</h5>
+    <div class="row g-3">
+      <div class="col-md-8">
+        <input type="text" id="orderSearchInput" class="form-control" placeholder="Enter Order Number to search...">
+      </div>
+      <div class="col-md-4">
+        <button class="btn btn-primary w-100" id="btn-search-order"><i class="bi bi-search"></i> Search Order</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Order Details Section -->
+  <div class="card p-4 mb-4 order-card" id="orderDetailsSection" style="display:none;">
+    <h5 class="fw-bold section-title">Order Details</h5>
+    <div class="row mb-3">
+      <div class="col-md-6">
+        <p><strong>Order No:</strong> <span id="orderNo">-</span></p>
+        <p><strong>Customer:</strong> <span id="orderCustomer">-</span></p>
+        <p><strong>Payment Status:</strong> <span id="orderPaymentStatus" class="badge bg-warning">-</span></p>
+      </div>
+      <div class="col-md-6">
+        <p><strong>Order Date:</strong> <span id="orderDate">-</span></p>
+        <p><strong>Total Amount:</strong> <span id="orderTotal">-</span></p>
+        <p><strong>Payment Amount:</strong> <span id="orderPaymentAmount">-</span></p>
+      </div>
+    </div>
+    
+    <div class="table-responsive">
+      <table class="table table-hover align-middle">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Product</th>
+            <th>Quantity</th>
+            <th>Unit Price</th>
+            <th>Total</th>
+            <th>Return Qty</th>
+            <th>Return Amount</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="orderItemsTbody"></tbody>
+      </table>
+    </div>
+    
+    <div class="row mt-3">
+      <div class="col-md-8">
+        <div class="alert alert-info mb-0">
+          <i class="bi bi-info-circle"></i> Return processing will:
+          <ul class="mb-0 mt-1">
+            <li>Increase product stock quantity</li>
+            <li>Decrease sales order item quantity</li>
+            <li>Decrease sales order total amount</li>
+            <li>Decrease payment amount (if exists)</li>
+          </ul>
+        </div>
+      </div>
+      <div class="col-md-4 text-end">
+        <button class="btn btn-primary btn-lg" id="btn-process-return"><i class="bi bi-check-circle"></i> Process Return</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Return History Section -->
+  <div class="card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h4 class="fw-bold mb-0 section-title">Return History</h4>
+      <div class="badge bg-primary">Total Returns: <span id="totalReturnsCount">0</span></div>
+    </div>
+    <div class="d-flex justify-content-end mb-3 gap-2 flex-wrap">
+      <input type="text" id="searchInput" class="form-control" placeholder="Search by Customer or Reason" style="width:200px;">
+      <select id="rowsPerPage" class="form-select" style="width:100px;">
+        <option value="5">5</option>
+        <option value="10" selected>10</option>
+        <option value="25">25</option>
+        <option value="50">50</option>
+      </select>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Order No</th>
+            <th>Customer</th>
+            <th>Return Date</th>
+            <th>Reason</th>
+            <th>Total Refund</th>
+            <th>Payment Method</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="returns-tbody"></tbody>
+      </table>
+    </div>
+    <nav><ul class="pagination" id="pagination"></ul></nav>
+  </div>
+</main>
+</div>
+
+<!-- Return Payment Modal -->
+<div class="modal fade" id="paymentModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <form id="paymentForm" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Complete Return Payment</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-warning">
+          <i class="bi bi-exclamation-triangle"></i> This will update:
+          <small class="d-block mt-1">• Product Stock • Order Amount • Payment Amount</small>
+        </div>
+        
+        <div class="mb-3">
+          <label class="form-label">Refund Amount</label>
+          <input type="number" id="totalRefundAmount" class="form-control" readonly>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Refund Method *</label>
+          <select id="refundMethod" class="form-select" required>
+            <option value="cash">Cash</option>
+            <option value="bank_transfer">Bank Transfer</option>
+            <option value="mobile_wallet">Mobile Wallet</option>
+            <option value="store_credit">Store Credit</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Reference No (Optional)</label>
+          <input type="text" id="paymentReferenceNo" class="form-control">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Return Reason</label>
+          <textarea id="returnReason" class="form-control" rows="2" placeholder="Enter reason for return..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle me-1"></i> Complete Return</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Return Details Modal -->
+<div class="modal fade" id="returnDetailsModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Return Details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="returnDetailsContent"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const API_BASE = "http://127.0.0.1:8000";
+let returnsData = [], currentPage = 1;
+let currentOrder = null;
+let currentOrderItems = [];
+let customersMap = {};
+let productsMap = {};
+let unitsMap = {};
+
+const tbody = document.getElementById("returns-tbody");
+const orderItemsTbody = document.getElementById("orderItemsTbody");
+const orderDetailsSection = document.getElementById("orderDetailsSection");
+const alertPlaceholder = document.getElementById("alert-placeholder");
+const loadingSpinner = document.getElementById("loadingSpinner");
+const sidebar = document.getElementById("sidebar");
+const sidebarToggle = document.getElementById("sidebarToggle");
+const sidebarOverlay = document.getElementById("sidebar-overlay");
+
+const paymentModal = new bootstrap.Modal(document.getElementById("paymentModal"));
+const returnDetailsModal = new bootstrap.Modal(document.getElementById("returnDetailsModal"));
+const paymentForm = document.getElementById("paymentForm");
+
+// Sidebar toggle
+sidebarToggle.addEventListener("click", () => { sidebar.classList.toggle("show"); });
+sidebarOverlay.addEventListener("click", () => { sidebar.classList.remove("show"); });
+
+function showLoading() {
+  loadingSpinner.style.display = 'flex';
+}
+
+function hideLoading() {
+  loadingSpinner.style.display = 'none';
+}
+
+function showAlert(msg, type = "success", timeout = 4000) {
+  const wrap = document.createElement("div");
+  wrap.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show">${msg}<button class="btn-close" data-bs-dismiss="alert"></button></div>`;
+  alertPlaceholder.append(wrap);
+  if (timeout) setTimeout(() => wrap.remove(), timeout);
+}
+
+function escapeHtml(txt) { 
+  return txt?.replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m])) || ""; 
+}
+
+async function loadCustomers() {
+  try {
+    const res = await fetch(`${API_BASE}/customers`);
+    if (res.ok) {
+      const customers = await res.json();
+      customersMap = {};
+      customers.forEach(c => customersMap[c.id] = c.name);
+    }
+  } catch(err) { console.error("Failed to load customers:", err); }
+}
+
+async function loadProducts() {
+  try {
+    const res = await fetch(`${API_BASE}/products`);
+    if (res.ok) {
+      const products = await res.json();
+      productsMap = {};
+      products.forEach(p => productsMap[p.id] = {
+        name: p.name, 
+        stock_quantity: p.stock_quantity || 0,
+        selling_price: p.selling_price || 0
+      });
+    }
+  } catch(err) { console.error("Failed to load products:", err); }
+}
+
+async function loadUnits() {
+  try {
+    const res = await fetch(`${API_BASE}/units`);
+    if (res.ok) {
+      const units = await res.json();
+      unitsMap = {};
+      units.forEach(u => unitsMap[u.id] = u.name);
+    }
+  } catch(err) { console.error("Failed to load units:", err); }
+}
+
+async function fetchReturns() {
+  showLoading();
+  try {
+    const res = await fetch(`${API_BASE}/sales-returns`);
+    if (!res.ok) throw new Error("Failed to load returns");
+    returnsData = await res.json();
+    
+    document.getElementById("totalReturnsCount").textContent = returnsData.length;
+    
+    // Load customer names for returns
+    await loadCustomerNamesForReturns();
+    renderReturns();
+  } catch(err) { 
+    showAlert("Failed to load returns: " + err.message, "danger"); 
+  } finally {
+    hideLoading();
+  }
+}
+
+async function loadCustomerNamesForReturns() {
+  try {
+    const ordersRes = await fetch(`${API_BASE}/sales-orders`);
+    if (ordersRes.ok) {
+      const orders = await ordersRes.json();
+      window.orderCustomerMap = {};
+      orders.forEach(order => {
+        window.orderCustomerMap[order.id] = {
+          customer_name: order.customer_name || customersMap[order.customer_id] || "Unknown",
+          customer_id: order.customer_id
+        };
+      });
+    }
+  } catch(err) { console.error("Failed to load order-customer mapping:", err); }
+}
+
+function renderReturns() {
+  const filter = document.getElementById("searchInput").value.toLowerCase();
+  const rows = parseInt(document.getElementById("rowsPerPage").value);
+  
+  const filtered = returnsData.filter(r => {
+    const orderInfo = window.orderCustomerMap?.[r.sales_order_id];
+    const customerName = orderInfo?.customer_name || "";
+    return (
+      customerName.toLowerCase().includes(filter) ||
+      (r.reason || "").toLowerCase().includes(filter) ||
+      r.sales_order_id.toString().includes(filter)
+    );
+  });
+  
+  const totalPages = Math.ceil(filtered.length / rows) || 1;
+  if (currentPage > totalPages) currentPage = totalPages;
+  const start = (currentPage - 1) * rows;
+  tbody.innerHTML = "";
+  
+  filtered.slice(start, start + rows).forEach((r, i) => {
+    const returnDate = new Date(r.return_date).toLocaleDateString();
+    const orderInfo = window.orderCustomerMap?.[r.sales_order_id];
+    const customerName = orderInfo?.customer_name || "Unknown";
+    
+    tbody.innerHTML += `
+      <tr>
+        <td>${start + i + 1}</td>
+        <td>${r.sales_order_id}</td>
+        <td class="customer-name-col" title="${escapeHtml(customerName)}">${escapeHtml(customerName)}</td>
+        <td>${returnDate}</td>
+        <td>${escapeHtml(r.reason || "-")}</td>
+        <td><span class="fw-bold text-danger" id="refundAmount_${r.id}">Loading...</span></td>
+        <td><span id="paymentMethod_${r.id}">Loading...</span></td>
+        <td class="d-flex gap-1">
+          <button class="btn btn-sm btn-outline-primary" onclick="viewReturnDetails(${r.id})"><i class="bi bi-eye"></i></button>
+          <button class="btn btn-sm btn-outline-danger" onclick="deleteReturn(${r.id})"><i class="bi bi-trash"></i></button>
+        </td>
+      </tr>`;
+    
+    loadReturnPaymentDetails(r.id);
+  });
+  renderPagination(Math.ceil(filtered.length / rows));
+}
+
+async function loadReturnPaymentDetails(returnId) {
+  try {
+    const res = await fetch(`${API_BASE}/sales-return-payments`);
+    if (res.ok) {
+      const payments = await res.json();
+      const payment = payments.find(p => p.sales_return_id === returnId);
+      if (payment) {
+        document.getElementById(`refundAmount_${returnId}`).textContent = parseFloat(payment.refund_amount).toFixed(2);
+        document.getElementById(`paymentMethod_${returnId}`).textContent = payment.refund_method;
+      } else {
+        document.getElementById(`refundAmount_${returnId}`).textContent = "0.00";
+        document.getElementById(`paymentMethod_${returnId}`).textContent = "-";
+      }
+    }
+  } catch(err) { console.error("Failed to load payment details:", err); }
+}
+
+function renderPagination(total) {
+  const p = document.getElementById("pagination");
+  p.innerHTML = "";
+  total = total || 1;
+  for (let i = 1; i <= total; i++) {
+    const li = document.createElement("li");
+    li.className = `page-item ${i === currentPage ? 'active' : ''}`;
+    li.innerHTML = `<a href="#" class="page-link">${i}</a>`;
+    li.querySelector("a").addEventListener("click", e => { 
+      e.preventDefault(); 
+      currentPage = i; 
+      renderReturns(); 
+    });
+    p.appendChild(li);
+  }
+}
+
+// ✅ NEW: Get payment amount for order
+async function getPaymentAmountForOrder(orderId) {
+  try {
+    const res = await fetch(`${API_BASE}/payments`);
+    if (res.ok) {
+      const payments = await res.json();
+      const orderPayment = payments.find(p => p.sales_order_id == orderId);
+      return orderPayment ? parseFloat(orderPayment.amount || 0) : 0;
+    }
+    return 0;
+  } catch(err) {
+    console.error("Error getting payment amount:", err);
+    return 0;
+  }
+}
+
+async function searchOrder() {
+  const orderNo = document.getElementById("orderSearchInput").value.trim();
+  if (!orderNo) {
+    showAlert("Please enter order number", "warning");
+    return;
+  }
+  
+  showLoading();
+  try {
+    // Get order details
+    const res = await fetch(`${API_BASE}/sales-orders/${orderNo}`);
+    if (!res.ok) throw new Error("Order not found");
+    
+    const order = await res.json();
+    currentOrder = order;
+    
+    // Get order items
+    const itemsRes = await fetch(`${API_BASE}/sales-order-items`);
+    if (!itemsRes.ok) throw new Error("Failed to load order items");
+    const allItems = await itemsRes.json();
+    const items = allItems.filter(item => item.sales_order_id == orderNo);
+    currentOrderItems = items;
+    
+    // Get payment amount for this order
+    const paymentAmount = await getPaymentAmountForOrder(orderNo);
+    
+    // Display order details
+    document.getElementById("orderNo").textContent = orderNo;
+    document.getElementById("orderCustomer").textContent = order.customer_name || customersMap[order.customer_id] || "N/A";
+    document.getElementById("orderDate").textContent = order.order_date || "-";
+    document.getElementById("orderTotal").textContent = order.total_amount ? parseFloat(order.total_amount).toFixed(2) : "0.00";
+    document.getElementById("orderPaymentAmount").textContent = paymentAmount.toFixed(2);
+    
+    // Payment status badge
+    const paymentStatusBadge = document.getElementById("orderPaymentStatus");
+    paymentStatusBadge.textContent = order.payment_status || "pending";
+    paymentStatusBadge.className = "badge " + 
+      (order.payment_status === "paid" ? "bg-success" : 
+       order.payment_status === "partial" ? "bg-warning" : "bg-danger");
+    
+    // Display order items
+    orderItemsTbody.innerHTML = "";
+    if (items.length === 0) {
+      orderItemsTbody.innerHTML = `<tr><td colspan="8" class="text-center">No items found for this order</td></tr>`;
+    } else {
+      items.forEach((item, index) => {
+        const unitPrice = parseFloat(item.unit_price || 0);
+        const totalPrice = parseFloat(item.total_price || 0);
+        const quantity = parseFloat(item.quantity || 0);
+        
+        orderItemsTbody.innerHTML += `
+          <tr>
+            <td>${index + 1}</td>
+            <td>${productsMap[item.product_id]?.name || `Product ${item.product_id}`}</td>
+            <td>${quantity} ${unitsMap[item.unit_id] || ""}</td>
+            <td>${unitPrice.toFixed(2)}</td>
+            <td>${totalPrice.toFixed(2)}</td>
+            <td>
+              <input type="number" class="form-control form-control-sm return-qty" 
+                     data-product="${item.product_id}" data-unit="${item.unit_id}" 
+                     data-price="${unitPrice}" data-index="${index}"
+                     data-item-id="${item.id}"
+                     max="${quantity}" min="0" step="0.01"
+                     value="0" style="width:100px;" onchange="calculateReturnAmount(${index})">
+            </td>
+            <td>
+              <input type="number" class="form-control form-control-sm return-amount" 
+                     id="returnAmount_${index}" value="0.00" readonly style="width:120px;">
+            </td>
+            <td>
+              <button class="btn btn-sm btn-outline-warning" onclick="calculateReturnAmount(${index})">
+                <i class="bi bi-calculator"></i>
+              </button>
+            </td>
+          </tr>`;
+      });
+    }
+    
+    orderDetailsSection.style.display = "block";
+    showAlert("Order found successfully");
+    
+  } catch(err) {
+    showAlert("Order not found: " + err.message, "danger");
+  } finally {
+    hideLoading();
+  }
+}
+
+
+
+// Function to set active link based on current page
+function setActiveSidebarLink() {
+  // Get current page filename
+  const currentPage = window.location.pathname.split('/').pop();
+  
+  const navLinks = document.querySelectorAll('#sidebar .nav-link');
+  
+  navLinks.forEach(link => {
+    const linkHref = link.getAttribute('href');
+    
+    // Check if current page matches link href
+    if (linkHref === currentPage) {
+      link.classList.add('active');
+    } else {
+      link.classList.remove('active');
+    }
+  });
+}
+
+// Use this code after sidebar is loaded
+fetch('sidebar.html')
+  .then(response => response.text())
+  .then(data => {
+    document.getElementById('sidebar').innerHTML = data;
+    
+    // Set active link after sidebar is loaded
+    setTimeout(setActiveSidebarLink, 100);
+  })
+  .catch(error => {
+    console.error('Sidebar load error:', error);
+  });
+
+
+
+
+
+function calculateReturnAmount(index) {
+  const qtyInput = document.querySelector(`.return-qty[data-index="${index}"]`);
+  const amountInput = document.getElementById(`returnAmount_${index}`);
+  const unitPrice = parseFloat(qtyInput.getAttribute("data-price"));
+  const returnQty = parseFloat(qtyInput.value) || 0;
+  const maxQty = parseFloat(qtyInput.max);
+  
+  if (returnQty > maxQty) {
+    qtyInput.value = maxQty;
+    amountInput.value = (maxQty * unitPrice).toFixed(2);
+    showAlert(`Maximum return quantity is ${maxQty}`, "warning", 2000);
+  } else if (returnQty < 0) {
+    qtyInput.value = 0;
+    amountInput.value = "0.00";
+  } else {
+    amountInput.value = (returnQty * unitPrice).toFixed(2);
+  }
+}
+
+function validateReturnItems() {
+  const qtyInputs = document.querySelectorAll(".return-qty");
+  const itemsToReturn = [];
+  let totalRefund = 0;
+  
+  qtyInputs.forEach((input, index) => {
+    const returnQty = parseFloat(input.value) || 0;
+    if (returnQty > 0) {
+      const productId = parseInt(input.getAttribute("data-product"));
+      const unitId = parseInt(input.getAttribute("data-unit"));
+      const unitPrice = parseFloat(input.getAttribute("data-price"));
+      const itemId = parseInt(input.getAttribute("data-item-id"));
+      
+      const refundAmount = returnQty * unitPrice;
+      
+      itemsToReturn.push({
+        product_id: productId,
+        unit_id: unitId,
+        quantity: returnQty,
+        refund_amount: refundAmount,
+        is_returnable: true,
+        sales_order_item_id: itemId
+      });
+      
+      totalRefund += refundAmount;
+    }
+  });
+  
+  return { itemsToReturn, totalRefund };
+}
+
+function showPaymentModal(totalRefund) {
+  if (totalRefund <= 0) {
+    showAlert("Please select items to return", "warning");
+    return;
+  }
+  
+  document.getElementById("totalRefundAmount").value = totalRefund.toFixed(2);
+  paymentModal.show();
+}
+
+async function processReturn() {
+  const { itemsToReturn, totalRefund } = validateReturnItems();
+  
+  if (itemsToReturn.length === 0) {
+    showAlert("Please select items to return", "warning");
+    return;
+  }
+  
+  showPaymentModal(totalRefund);
+}
+
+// ✅ FIXED: Update product inventory (INCREASE quantity)
+async function updateProductQuantity(productId, returnQty) {
+  try {
+    // Get current product
+    const productRes = await fetch(`${API_BASE}/products/${productId}`);
+    if (!productRes.ok) {
+      console.warn(`Failed to get product ${productId}`);
+      return false;
+    }
+    
+    const product = await productRes.json();
+    
+    // Calculate new quantity (ADD return quantity to current stock)
+    const currentQty = parseFloat(product.stock_quantity || 0);
+    const newQty = currentQty + returnQty;
+    
+    // Prepare update data
+    const updateData = {
+      name: product.name,
+      category_id: product.category_id,
+      unit_id: product.unit_id,
+      purchase_price: product.purchase_price || 0,
+      selling_price: product.selling_price || 0,
+      stock_quantity: newQty,
+      allow_return: product.allow_return !== undefined ? product.allow_return : true,
+      tax_percentage: product.tax_percentage || 0,
+      is_active: product.is_active !== undefined ? product.is_active : true,
+      low_stock_threshold: product.low_stock_threshold || 0,
+      image_path: product.image_path || null
+    };
+    
+    console.log(`📦 Updating PRODUCT ${productId}: stock ${currentQty} -> ${newQty} (+${returnQty})`);
+    
+    const updateRes = await fetch(`${API_BASE}/products/${productId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updateData)
+    });
+    
+    return updateRes.ok;
+  } catch(err) {
+    console.error("Error updating product quantity:", err.message);
+    return false;
+  }
+}
+
+// ✅ FIXED: Update sales order item quantity (DECREASE)
+async function updateSalesOrderItem(itemId, returnQty) {
+  try {
+    const itemRes = await fetch(`${API_BASE}/sales-order-items/${itemId}`);
+    if (!itemRes.ok) {
+      console.warn(`Failed to get sales order item ${itemId}`);
+      return false;
+    }
+    
+    const item = await itemRes.json();
+    
+    const currentQty = parseFloat(item.quantity || 0);
+    const newQty = Math.max(0, currentQty - returnQty);
+    
+    const updateData = {
+      ...item,
+      quantity: newQty,
+      total_price: (newQty * parseFloat(item.unit_price || 0)).toFixed(2)
+    };
+    
+    console.log(`📝 Updating SALES ORDER ITEM ${itemId}: quantity ${currentQty} -> ${newQty} (-${returnQty})`);
+    
+    const updateRes = await fetch(`${API_BASE}/sales-order-items/${itemId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updateData)
+    });
+    
+    return updateRes.ok;
+  } catch(err) {
+    console.error("Error updating sales order item:", err.message);
+    return false;
+  }
+}
+
+// ✅ FIXED: Update sales order total amount (DECREASE)
+async function updateSalesOrderTotal(orderId, refundAmount) {
+  try {
+    const orderRes = await fetch(`${API_BASE}/sales-orders/${orderId}`);
+    if (!orderRes.ok) return false;
+    
+    const order = await orderRes.json();
+    
+    const currentTotal = parseFloat(order.total_amount || 0);
+    const newTotal = Math.max(0, currentTotal - refundAmount);
+    
+    const updateData = {
+      ...order,
+      total_amount: newTotal.toFixed(2),
+      grand_total: newTotal.toFixed(2)
+    };
+    
+    console.log(`📋 Updating SALES ORDER ${orderId}: total ${currentTotal} -> ${newTotal} (-${refundAmount})`);
+    
+    const updateRes = await fetch(`${API_BASE}/sales-orders/${orderId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updateData)
+    });
+    
+    return updateRes.ok;
+  } catch(err) {
+    console.error("Error updating sales order total:", err);
+    return false;
+  }
+}
+
+// ✅ ✅ ✅ **CRITICAL FIX: Update payment amount (DECREASE)**
+async function updatePaymentAmount(orderId, refundAmount) {
+  try {
+    // Get all payments
+    const paymentsRes = await fetch(`${API_BASE}/payments`);
+    if (!paymentsRes.ok) {
+      console.log("No payments found or error fetching payments");
+      return false;
+    }
+    
+    const payments = await paymentsRes.json();
+    console.log("All payments:", payments);
+    
+    // Find payment for this order
+    const orderPayment = payments.find(p => p.sales_order_id == orderId);
+    
+    if (!orderPayment) {
+      console.log(`No payment found for order ${orderId}`);
+      return false;
+    }
+    
+    console.log("Found payment for order:", orderPayment);
+    
+    // Calculate new amount (subtract refund)
+    const currentAmount = parseFloat(orderPayment.amount || 0);
+    const newAmount = Math.max(0, currentAmount - refundAmount);
+    
+    // Prepare update data
+    const updateData = {
+      sales_order_id: orderPayment.sales_order_id,
+      payment_method: orderPayment.payment_method,
+      amount: newAmount,
+      transaction_date: orderPayment.transaction_date,
+      reference_no: orderPayment.reference_no,
+      payment_status: newAmount > 0 ? (newAmount < currentAmount ? "partial" : "paid") : "pending"
+    };
+    
+    console.log(`💰 Updating PAYMENT ${orderPayment.id}: ${currentAmount} -> ${newAmount} (-${refundAmount})`);
+    
+    // Update payment
+    const updateRes = await fetch(`${API_BASE}/payments/${orderPayment.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updateData)
+    });
+    
+    if (!updateRes.ok) {
+      const error = await updateRes.json().catch(() => ({detail: "Unknown error"}));
+      console.error("Payment update error:", error);
+      return false;
+    }
+    
+    return true;
+  } catch(err) {
+    console.error("Error updating payment:", err);
+    return false;
+  }
+}
+
+// ✅ **MAIN FUNCTION: Process complete return**
+paymentForm.onsubmit = async e => {
+  e.preventDefault();
+  
+  const totalRefund = parseFloat(document.getElementById("totalRefundAmount").value);
+  const refundMethod = document.getElementById("refundMethod").value;
+  const referenceNo = document.getElementById("paymentReferenceNo").value.trim();
+  const reason = document.getElementById("returnReason").value.trim();
+  const { itemsToReturn } = validateReturnItems();
+  
+  if (!currentOrder) {
+    showAlert("No order selected", "danger");
+    return;
+  }
+  
+  if (itemsToReturn.length === 0) {
+    showAlert("Please select items to return", "warning");
+    return;
+  }
+  
+  // Show processing
+  showLoading();
+  
+  try {
+    // ✅ STEP 1: Create sales return record
+    const returnData = {
+      sales_order_id: currentOrder.id,
+      reason: reason || null
+    };
+    
+    const returnRes = await fetch(`${API_BASE}/sales-returns/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(returnData)
+    });
+    
+    if (!returnRes.ok) {
+      const error = await returnRes.json();
+      throw new Error(error.detail || "Failed to create return record");
+    }
+    
+    const salesReturn = await returnRes.json();
+    const salesReturnId = salesReturn.id;
+    
+    // ✅ STEP 2: Create return items
+    for (const item of itemsToReturn) {
+      const refundAmount = item.quantity * parseFloat(
+        document.querySelector(`.return-qty[data-product="${item.product_id}"]`).getAttribute("data-price")
+      );
+      
+      const itemData = {
+        sales_return_id: salesReturnId,
+        product_id: item.product_id,
+        unit_id: item.unit_id,
+        quantity: item.quantity,
+        refund_amount: refundAmount,
+        is_returnable: item.is_returnable
+      };
+      
+      const itemRes = await fetch(`${API_BASE}/sales-return-items/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(itemData)
+      });
+      
+      if (!itemRes.ok) {
+        const error = await itemRes.json();
+        throw new Error(`Failed to create return item: ${error.detail || "Unknown error"}`);
+      }
+      
+      // ✅ STEP 3: Update PRODUCT inventory (INCREASE quantity)
+      const productUpdated = await updateProductQuantity(item.product_id, item.quantity);
+      if (!productUpdated) {
+        console.warn(`❌ Failed to update product ${item.product_id} inventory`);
+      } else {
+        console.log(`✅ Product ${item.product_id} inventory updated (+${item.quantity})`);
+      }
+      
+      // ✅ STEP 4: Update SALES ORDER ITEM quantity (DECREASE)
+      if (item.sales_order_item_id) {
+        const orderItemUpdated = await updateSalesOrderItem(item.sales_order_item_id, item.quantity);
+        if (!orderItemUpdated) {
+          console.warn(`❌ Failed to update sales order item ${item.sales_order_item_id}`);
+        } else {
+          console.log(`✅ Sales order item ${item.sales_order_item_id} updated (-${item.quantity})`);
+        }
+      }
+    }
+    
+    // ✅ STEP 5: Update SALES ORDER TOTAL amount
+    const orderTotalUpdated = await updateSalesOrderTotal(currentOrder.id, totalRefund);
+    if (!orderTotalUpdated) {
+      console.warn("❌ Failed to update sales order total");
+    } else {
+      console.log(`✅ Sales order ${currentOrder.id} total updated (-${totalRefund})`);
+    }
+    
+    // ✅ ✅ ✅ **CRITICAL STEP 6: Update PAYMENT amount (DECREASE)**
+    const paymentUpdated = await updatePaymentAmount(currentOrder.id, totalRefund);
+    if (!paymentUpdated) {
+      console.warn("⚠️ Could not update payment (payment may not exist)");
+      showAlert("Note: Payment amount not updated (payment may not exist)", "info", 3000);
+    } else {
+      console.log(`✅ Payment for order ${currentOrder.id} updated (-${totalRefund})`);
+    }
+    
+    // ✅ STEP 7: Create return payment record
+    const paymentData = {
+      sales_return_id: salesReturnId,
+      refund_method: refundMethod,
+      refund_amount: totalRefund,
+      reference_no: referenceNo || null
+    };
+    
+    const paymentRes = await fetch(`${API_BASE}/sales-return-payments/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(paymentData)
+    });
+    
+    if (!paymentRes.ok) {
+      const error = await paymentRes.json();
+      console.warn("Failed to create return payment:", error);
+    }
+    
+    // SUCCESS MESSAGE
+    showAlert(`✅ Return processed successfully! 
+      • ${itemsToReturn.length} items returned
+      • Total refund: ${totalRefund.toFixed(2)}
+      • Inventory updated
+      • Order amounts adjusted
+      • Payment amount decreased`, "success", 5000);
+    
+    // Close modal and reset
+    paymentModal.hide();
+    orderDetailsSection.style.display = "none";
+    document.getElementById("orderSearchInput").value = "";
+    
+    // Refresh all data
+    await loadProducts();
+    await fetchReturns();
+    
+  } catch(err) {
+    showAlert("Failed to process return: " + err.message, "danger", 8000);
+  } finally {
+    hideLoading();
+  }
+};
+
+async function viewReturnDetails(returnId) {
+  try {
+    const returnRes = await fetch(`${API_BASE}/sales-returns/${returnId}`);
+    if (!returnRes.ok) throw new Error("Failed to load return details");
+    const returnData = await returnRes.json();
+    
+    const itemsRes = await fetch(`${API_BASE}/sales-return-items`);
+    if (!itemsRes.ok) throw new Error("Failed to load return items");
+    const allItems = await itemsRes.json();
+    const returnItems = allItems.filter(item => item.sales_return_id === returnId);
+    
+    const paymentsRes = await fetch(`${API_BASE}/sales-return-payments`);
+    if (!paymentsRes.ok) throw new Error("Failed to load return payments");
+    const allPayments = await paymentsRes.json();
+    const payment = allPayments.find(p => p.sales_return_id === returnId);
+    
+    const orderInfo = window.orderCustomerMap?.[returnData.sales_order_id];
+    const customerName = orderInfo?.customer_name || "Unknown";
+    
+    let html = `
+      <div class="mb-4">
+        <h6 class="fw-bold">Return Information</h6>
+        <p><strong>Return ID:</strong> ${returnData.id}</p>
+        <p><strong>Order No:</strong> ${returnData.sales_order_id}</p>
+        <p><strong>Customer:</strong> ${escapeHtml(customerName)}</p>
+        <p><strong>Return Date:</strong> ${new Date(returnData.return_date).toLocaleString()}</p>
+        <p><strong>Reason:</strong> ${escapeHtml(returnData.reason || "-")}</p>
+        <p><strong>Created:</strong> ${new Date(returnData.created_at).toLocaleString()}</p>
+      </div>`;
+    
+    if (returnItems.length > 0) {
+      html += `
+        <div class="mb-4">
+          <h6 class="fw-bold">Returned Items</h6>
+          <div class="table-responsive">
+            <table class="table table-sm">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Product</th>
+                  <th>Quantity</th>
+                  <th>Refund Amount</th>
+                </tr>
+              </thead>
+              <tbody>`;
+      
+      let itemsTotal = 0;
+      returnItems.forEach((item, index) => {
+        itemsTotal += parseFloat(item.refund_amount);
+        html += `
+          <tr>
+            <td>${index + 1}</td>
+            <td>${productsMap[item.product_id]?.name || `Product ${item.product_id}`}</td>
+            <td>${item.quantity} ${unitsMap[item.unit_id] || ""}</td>
+            <td>${parseFloat(item.refund_amount).toFixed(2)}</td>
+          </tr>`;
+      });
+      
+      html += `
+                <tr class="table-secondary">
+                  <td colspan="3" class="text-end fw-bold">Total:</td>
+                  <td class="fw-bold">${itemsTotal.toFixed(2)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+    
+    if (payment) {
+      html += `
+        <div>
+          <h6 class="fw-bold">Payment Details</h6>
+          <p><strong>Refund Method:</strong> ${payment.refund_method}</p>
+          <p><strong>Refund Amount:</strong> ${parseFloat(payment.refund_amount).toFixed(2)}</p>
+          <p><strong>Reference No:</strong> ${escapeHtml(payment.reference_no || "-")}</p>
+          <p><strong>Refund Date:</strong> ${new Date(payment.refund_date).toLocaleString()}</p>
+        </div>`;
+    }
+    
+    document.getElementById("returnDetailsContent").innerHTML = html;
+    returnDetailsModal.show();
+    
+  } catch(err) {
+    showAlert("Failed to load return details: " + err.message, "danger");
+  }
+}
+
+async function deleteReturn(returnId) {
+  if (!confirm("Are you sure you want to delete this return? This will also delete all associated items and payments.")) {
+    return;
+  }
+  
+  showLoading();
+  try {
+    const res = await fetch(`${API_BASE}/sales-returns/${returnId}`, { method: "DELETE" });
+    if (!res.ok) throw new Error("Failed to delete return");
+    
+    showAlert("Return deleted successfully");
+    fetchReturns();
+  } catch(err) {
+    showAlert("Failed to delete return: " + err.message, "danger");
+  } finally {
+    hideLoading();
+  }
+}
+
+// Event Listeners
+document.getElementById("btn-search-order").addEventListener("click", searchOrder);
+document.getElementById("btn-process-return").addEventListener("click", processReturn);
+document.getElementById("btn-refresh").addEventListener("click", fetchReturns);
+
+document.getElementById("searchInput").addEventListener("input", () => { 
+  currentPage = 1; 
+  renderReturns(); 
+});
+
+document.getElementById("rowsPerPage").addEventListener("change", () => { 
+  currentPage = 1; 
+  renderReturns(); 
+});
+
+// Enter key in search
+document.getElementById("orderSearchInput").addEventListener("keydown", (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    searchOrder();
+  }
+});
+
+// Initialize
+Promise.all([loadCustomers(), loadProducts(), loadUnits()]).then(fetchReturns);
+</script>
+</body>
+</html>

@@ -1,0 +1,1379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>POS — Roles & Permissions Management</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+<style>
+body { background:#f5f6fa; font-family:"Segoe UI",sans-serif; overflow-x:hidden; margin:0; }
+
+/* Sidebar */
+#sidebar { position:fixed; left:0; top:0; width:240px; height:100vh; background:#0d6efd; color:#fff; z-index:1050; transition: transform .4s; display:flex; flex-direction:column; }
+#sidebar.show { transform:translateX(0); }
+#sidebar.hidden { transform:translateX(-100%); }
+#sidebar-overlay { display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.3); z-index:1040; }
+
+#sidebar .sidebar-header { padding:1rem; font-weight:bold; text-align:center; border-bottom:1px solid rgba(255,255,255,.2); }
+#sidebar .nav-wrapper { flex:1; overflow-y:auto; }
+#sidebar .nav-link { color:#fff; padding:10px 20px; display:flex; align-items:center; font-size:0.95rem; font-weight:500; }
+#sidebar .nav-link i { margin-right:8px; }
+#sidebar .nav-link:hover, #sidebar .nav-link.active { background:rgba(255,255,255,0.2); }
+
+/* Main content */
+#main-content { margin-left:240px; transition:margin-left .4s; }
+@media(max-width:992px){ #main-content{ margin-left:0; } }
+
+/* Navbar */
+.navbar { background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.1); position:sticky; top:0; z-index:1030; flex-wrap:wrap; }
+#top-actions { display:flex; align-items:center; gap:8px; margin-left:auto; }
+#hamburgerBtn { display:none; }
+@media(max-width:992px){ #hamburgerBtn { display:inline-flex !important; order:1; margin-left:5px; } }
+/* Active Link Styling */
+#sidebar .nav-link.active {
+  background: rgba(255,255,255,.3);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  font-weight: 600;
+  position: relative;
+}
+
+#sidebar .nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 60%;
+  background: white;
+  border-radius: 0 2px 2px 0;
+}
+
+/* Hover effect for all links */
+#sidebar .nav-link:hover {
+  background: rgba(255,255,255,.2);
+ 
+}
+/* Cards & layout */
+.card{ border:none; border-radius:10px; background:#fff; box-shadow:0 8px 24px rgba(13,42,97,.06); }
+.table thead th{ background-color:#dbe9ff; font-weight:700; color:#0d3a66 }
+.table-hover tbody tr:hover{ background-color:#eaf2ff }
+.alert{ border-radius:8px; }
+
+.action-btns{ display:flex; gap:5px; justify-content:center; }
+.table-controls input.form-control, .table-controls select.form-select{ width:auto; min-width:100px; font-size:0.95rem; font-weight:500; }
+.pagination{ justify-content:flex-end; margin-top:8px; }
+
+/* Tabs */
+.nav-tabs .nav-link { border:none; color:#6c757d; font-weight:500; }
+.nav-tabs .nav-link.active { color:#0d6efd; border-bottom:3px solid #0d6efd; background:transparent; }
+
+/* Modal */
+.modal-content { border-radius:12px; }
+.permission-checkbox{ margin-right:10px; }
+.permission-group { background:#f8f9fa; border-radius:8px; padding:12px; margin-bottom:12px; }
+.permission-group-title { font-weight:600; color:#0d6efd; margin-bottom:8px; padding-bottom:5px; border-bottom:1px solid #dee2e6; }
+.module-badge { background:#0d6efd; color:white; padding:2px 8px; border-radius:4px; font-size:0.75rem; margin-left:8px; }
+
+/* Custom styles */
+.delete-role-btn { background: linear-gradient(135deg, #dc3545, #c82333); color: white; border: none; }
+.delete-role-btn:hover { background: linear-gradient(135deg, #c82333, #bd2130); }
+.delete-perms-btn { border-color: #dc3545; color: #dc3545; }
+.delete-perms-btn:hover { background-color: #dc3545; color: white; }
+.edit-role-btn { background: linear-gradient(135deg, #ffc107, #e0a800); color: white; border: none; }
+.edit-role-btn:hover { background: linear-gradient(135deg, #e0a800, #d39e00); }
+.new-role-btn { background: linear-gradient(135deg, #198754, #157347); color: white; border: none; }
+.new-role-btn:hover { background: linear-gradient(135deg, #157347, #146c43); }
+.assign-perms-btn { background: linear-gradient(135deg, #0d6efd, #0b5ed7); color: white; border: none; }
+.assign-perms-btn:hover { background: linear-gradient(135deg, #0b5ed7, #0a58ca); }
+.confirm-checkbox:checked { background-color: #dc3545; border-color: #dc3545; }
+
+/* Status badges */
+.status-active { background-color: #d1e7dd; color: #0f5132; }
+.status-inactive { background-color: #f8d7da; color: #842029; }
+
+/* Empty state */
+.empty-state { text-align:center; padding:3rem; color:#6c757d; }
+.empty-state i { font-size:3rem; opacity:0.5; }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div id="sidebar"></div>
+<div id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+<!-- Main Content -->
+<div id="main-content">
+<nav class="navbar px-3 d-flex align-items-center">
+  <span class="navbar-brand fw-bold">Roles & Permissions Management</span>
+  <div id="top-actions" class="ms-auto d-flex align-items-center gap-2">
+    <button id="btn-new-role" class="btn new-role-btn"><i class="bi bi-plus-circle me-1"></i> New Role</button>
+    <button id="btn-new-permission" class="btn assign-perms-btn"><i class="bi bi-shield-plus me-1"></i> Assign Permissions</button>
+    <button class="btn btn-outline-primary" id="btn-refresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+    <button id="hamburgerBtn" class="btn btn-outline-primary" title="Toggle sidebar"><i class="bi bi-list"></i></button>
+  </div>
+</nav>
+
+<main class="container py-4">
+  <!-- Tabs Navigation -->
+  <ul class="nav nav-tabs mb-4" id="managementTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="roles-tab" data-bs-toggle="tab" data-bs-target="#roles-tab-pane" type="button" role="tab">
+        <i class="bi bi-people-fill me-1"></i> Roles Management
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="permissions-tab" data-bs-toggle="tab" data-bs-target="#permissions-tab-pane" type="button" role="tab">
+        <i class="bi bi-shield-check me-1"></i> Permissions Assignment
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content" id="managementTabsContent">
+    <!-- Roles Management Tab -->
+    <div class="tab-pane fade show active" id="roles-tab-pane" role="tabpanel" tabindex="0">
+      <div class="card">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 table-controls">
+            <div id="roles-stats" class="text-muted small"></div>
+            <div class="d-flex gap-2 align-items-center">
+              <input type="text" id="roleSearchInput" class="form-control" placeholder="Search roles..." style="width:260px;">
+              <select id="roleRowsPerPage" class="form-select" style="width:110px;">
+                <option value="5">5</option>
+                <option value="10" selected>10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="roles-alert-placeholder"></div>
+
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Role Details</th>
+                  <th>Permissions</th>
+                  <th>Created</th>
+                  <th class="text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="roles-tbody"></tbody>
+            </table>
+
+            <div class="d-flex justify-content-end mt-2">
+              <ul class="pagination mt-0" id="roles-pagination"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Permissions Assignment Tab -->
+    <div class="tab-pane fade" id="permissions-tab-pane" role="tabpanel" tabindex="0">
+      <div class="card">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 table-controls">
+            <div id="perms-stats" class="text-muted small"></div>
+            <div class="d-flex gap-2 align-items-center">
+              <input type="text" id="permSearchInput" class="form-control" placeholder="Search by Role" style="width:260px;">
+              <select id="permRowsPerPage" class="form-select" style="width:110px;">
+                <option value="5">5</option>
+                <option value="10" selected>10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="perms-alert-placeholder"></div>
+
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Role</th>
+                  <th>Permissions</th>
+                  <th class="text-center">Permission Actions</th>
+                </tr>
+              </thead>
+              <tbody id="permissions-tbody"></tbody>
+            </table>
+
+            <div class="d-flex justify-content-end mt-2">
+              <ul class="pagination mt-0" id="permissions-pagination"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+</div>
+
+<!-- Modal for Create/Edit Role -->
+<div class="modal fade" id="roleModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form id="roleForm" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="roleModalTitle">Create New Role</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Role Name <span class="text-danger">*</span></label>
+          <input type="text" id="roleName" class="form-control" placeholder="e.g., Administrator, Manager, User" required>
+          <div class="form-text">Unique name for the role</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Description</label>
+          <textarea id="roleDescription" class="form-control" rows="3" placeholder="Describe the role's purpose and responsibilities"></textarea>
+          <div class="form-text">Optional description for the role</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="roleSubmitBtn">
+          <i class="bi bi-save me-1"></i> Save Role
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal for Assign/Edit Permissions -->
+<div class="modal fade" id="permissionModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <form id="permissionForm" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="permModalTitle">Assign Permissions to Role</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Select Role <span class="text-danger">*</span></label>
+          <select id="roleId" class="form-select" required>
+            <option value="">-- Select Role --</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Select Permissions</label>
+          <div class="border rounded p-3 bg-light">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <small class="text-muted">Select permissions for this role:</small>
+              <div>
+                <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="selectAllPermissions()">Select All</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="deselectAllPermissions()">Deselect All</button>
+              </div>
+            </div>
+            <div id="permissionCheckboxes" class="row g-2" style="max-height:300px; overflow-y:auto; padding:10px;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="permSubmitBtn">
+          <i class="bi bi-save me-1"></i> Save Permissions
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Confirmation Modal for Delete Role -->
+<div class="modal fade" id="confirmRoleDeleteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title text-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>Delete Role</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="confirmRoleMessage"></div>
+        <div class="mt-3">
+          <div class="form-check">
+            <input class="form-check-input confirm-checkbox" type="checkbox" id="confirmRoleDeleteCheckbox">
+            <label class="form-check-label text-danger fw-semibold" for="confirmRoleDeleteCheckbox">
+              Yes, I understand this will permanently delete the role and all its permissions
+            </label>
+          </div>
+          <div class="form-check mt-2">
+            <input class="form-check-input confirm-checkbox" type="checkbox" id="confirmUsersAffectedCheckbox">
+            <label class="form-check-label text-danger" for="confirmUsersAffectedCheckbox">
+              I understand that users with this role will lose access
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmRoleDeleteBtn">
+          <span class="spinner-border spinner-border-sm d-none" id="deleteRoleSpinner"></span>
+          <i class="bi bi-trash-fill me-1"></i> Delete Role Completely
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirmation Modal for Delete Permissions Only -->
+<div class="modal fade" id="confirmPermsDeleteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title text-warning"><i class="bi bi-exclamation-triangle-fill me-2"></i>Delete Permissions</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="confirmPermsMessage"></div>
+        <p class="text-muted small mt-2">
+          <i class="bi bi-info-circle"></i> Only permissions will be deleted. The role will remain.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-warning" id="confirmPermsDeleteBtn">
+          <span class="spinner-border spinner-border-sm d-none" id="deletePermsSpinner"></span>
+          <i class="bi bi-trash me-1"></i> Delete Only Permissions
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="assests/config.js"></script>
+<script>
+
+
+
+
+const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+if (!permissions.includes("role_permissions_view")) {
+    window.location.href = "unauthorized.html";
+}
+
+
+fetch('sidebar.html')
+    .then(response => response.text())
+    .then(data => {
+        document.getElementById('sidebar').innerHTML = data;
+
+        // 🔐 PERMISSION LOGIC (IMPORTANT)
+        const permissions = JSON.parse(localStorage.getItem("permissions")) || [];
+
+        document.querySelectorAll("#sidebar [data-permission]").forEach(item => {
+            const requiredPermission = item.getAttribute("data-permission");
+
+            if (!permissions.includes(requiredPermission)) {
+                item.style.display = "none";
+            }
+        });
+    })
+    .catch(error => console.error('Sidebar load error:', error));
+
+
+
+
+
+
+
+
+
+
+//const API_BASE = "http://127.0.0.1:8000/";
+let allRoles = [], allPermissions = [], allRolePerms = [];
+
+// Roles Tab Variables
+let rolesCurrentPage = 1, rolesRowsPerPage = parseInt(document.getElementById("roleRowsPerPage").value || 10);
+let roleToDelete = null, roleToEdit = null;
+
+// Permissions Tab Variables
+let permsCurrentPage = 1, permsRowsPerPage = parseInt(document.getElementById("permRowsPerPage").value || 10);
+
+// Elements
+const rolesTbody = document.getElementById("roles-tbody");
+const permsTbody = document.getElementById("permissions-tbody");
+const roleSearchInput = document.getElementById("roleSearchInput");
+const permSearchInput = document.getElementById("permSearchInput");
+const rolesPagination = document.getElementById("roles-pagination");
+const permsPagination = document.getElementById("permissions-pagination");
+const roleForm = document.getElementById("roleForm");
+const permissionForm = document.getElementById("permissionForm");
+const roleModal = new bootstrap.Modal(document.getElementById("roleModal"));
+const permissionModal = new bootstrap.Modal(document.getElementById("permissionModal"));
+const confirmRoleDeleteModal = new bootstrap.Modal(document.getElementById("confirmRoleDeleteModal"));
+const confirmPermsDeleteModal = new bootstrap.Modal(document.getElementById("confirmPermsDeleteModal"));
+
+const rolesAlertPlaceholder = document.getElementById("roles-alert-placeholder");
+const permsAlertPlaceholder = document.getElementById("perms-alert-placeholder");
+
+const rolesStats = document.getElementById("roles-stats");
+const permsStats = document.getElementById("perms-stats");
+
+const roleRowsSelect = document.getElementById("roleRowsPerPage");
+const permRowsSelect = document.getElementById("permRowsPerPage");
+const btnNewRole = document.getElementById("btn-new-role");
+const btnNewPermission = document.getElementById("btn-new-permission");
+const btnRefresh = document.getElementById("btn-refresh");
+const sidebar = document.getElementById("sidebar");
+const sidebarOverlay = document.getElementById("sidebar-overlay");
+const roleModalTitle = document.getElementById("roleModalTitle");
+const permModalTitle = document.getElementById("permModalTitle");
+
+// Role delete modal elements
+const confirmRoleMessage = document.getElementById("confirmRoleMessage");
+const confirmRoleDeleteBtn = document.getElementById("confirmRoleDeleteBtn");
+const deleteRoleSpinner = document.getElementById("deleteRoleSpinner");
+const confirmRoleDeleteCheckbox = document.getElementById("confirmRoleDeleteCheckbox");
+const confirmUsersAffectedCheckbox = document.getElementById("confirmUsersAffectedCheckbox");
+
+// Permissions delete modal elements
+const confirmPermsMessage = document.getElementById("confirmPermsMessage");
+const confirmPermsDeleteBtn = document.getElementById("confirmPermsDeleteBtn");
+const deletePermsSpinner = document.getElementById("deletePermsSpinner");
+
+function showAlert(msg, type = "success", timeout = 3500, tab = 'roles') {
+  const alertPlaceholder = tab === 'roles' ? rolesAlertPlaceholder : permsAlertPlaceholder;
+  const wrap = document.createElement("div");
+  wrap.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show" role="alert">
+    ${msg}
+    <button class="btn-close" data-bs-dismiss="alert"></button>
+  </div>`;
+  alertPlaceholder.append(wrap);
+  if (timeout) setTimeout(() => wrap.remove(), timeout);
+}
+
+// Sidebar toggle functions
+document.getElementById("hamburgerBtn").addEventListener("click", () => {
+  sidebar.classList.toggle("hidden");
+  if (window.innerWidth < 992) {
+    sidebarOverlay.style.display = sidebar.classList.contains("hidden") ? "none" : "block";
+  }
+});
+
+function closeSidebar() { 
+  sidebar.classList.add("hidden"); 
+  sidebarOverlay.style.display = 'none'; 
+}
+
+if (window.innerWidth < 992) { 
+  sidebar.classList.add("hidden"); 
+  sidebarOverlay.style.display = 'none'; 
+}
+
+window.addEventListener('resize', () => {
+  if (window.innerWidth >= 992) { 
+    sidebarOverlay.style.display = 'none'; 
+    sidebar.classList.remove("hidden"); 
+  } else { 
+    document.getElementById("hamburgerBtn").style.display = 'inline-flex'; 
+  }
+});
+
+// ==================== DATA LOADING ====================
+async function loadBaseData() {
+  try {
+    // Load roles from /roles endpoint
+    const rolesResponse = await fetch(`${API_BASE}roles/`);
+    if (!rolesResponse.ok) {
+      throw new Error(`Roles API error: ${rolesResponse.status}`);
+    }
+    allRoles = await rolesResponse.json() || [];
+    
+    // Load permissions from /permissions endpoint
+    const permsResponse = await fetch(`${API_BASE}permissions/`);
+    if (!permsResponse.ok) {
+      throw new Error(`Permissions API error: ${permsResponse.status}`);
+    }
+    allPermissions = await permsResponse.json() || [];
+    
+    // Load role permissions from /role-permissions endpoint
+    const rpsResponse = await fetch(`${API_BASE}role-permissions/`);
+    if (rpsResponse.ok) {
+      allRolePerms = await rpsResponse.json() || [];
+    } else {
+      allRolePerms = [];
+    }
+    
+    populateRoleDropdown();
+    populatePermissionCheckboxes();
+    renderRolesTable();
+    renderPermissionsTable();
+  } catch (error) {
+    console.error('Error loading data:', error);
+    showAlert('Failed to load data. Please check API connection.', 'danger', 5000, 'roles');
+  }
+}
+
+function populateRoleDropdown() {
+  const roleSelect = document.getElementById("roleId");
+  roleSelect.innerHTML = '<option value="">-- Select Role --</option>' + 
+    allRoles.map(r => `<option value="${r.id}">${r.name}</option>`).join("");
+}
+
+function populatePermissionCheckboxes() {
+  // Group permissions by module
+  const grouped = {};
+  allPermissions.forEach(p => {
+    let moduleName = 'Other';
+    if (p.name && typeof p.name === 'string') {
+      const parts = p.name.split('_');
+      moduleName = parts[0] || 'Other';
+    }
+    
+    if (!grouped[moduleName]) grouped[moduleName] = [];
+    grouped[moduleName].push(p);
+  });
+
+  const container = document.getElementById("permissionCheckboxes");
+  container.innerHTML = '';
+
+  Object.keys(grouped).forEach(module => {
+    const groupDiv = document.createElement('div');
+    groupDiv.className = 'permission-group';
+    
+    groupDiv.innerHTML = `
+      <div class="permission-group-title">
+        ${module} <span class="module-badge">${grouped[module].length}</span>
+      </div>
+      <div class="row">
+    `;
+    
+    grouped[module].forEach(p => {
+      const col = document.createElement('div');
+      col.className = 'col-md-6 mb-2';
+      col.innerHTML = `
+        <div class="form-check">
+          <input type="checkbox" class="form-check-input permission-checkbox" 
+                 value="${p.id}" id="perm_${p.id}">
+          <label class="form-check-label" for="perm_${p.id}">
+            ${p.name}
+          </label>
+        </div>
+      `;
+      groupDiv.querySelector('.row').appendChild(col);
+    });
+    
+    groupDiv.innerHTML += '</div>';
+    container.appendChild(groupDiv);
+  });
+}
+
+// ==================== ROLES MANAGEMENT TAB ====================
+function renderRolesTable() {
+  const query = (roleSearchInput.value || '').trim().toLowerCase();
+  
+  // Filter roles
+  let filteredRoles = allRoles;
+  if (query) {
+    filteredRoles = allRoles.filter(role => 
+      role.name.toLowerCase().includes(query) ||
+      (role.description && role.description.toLowerCase().includes(query))
+    );
+  }
+
+  const totalItems = filteredRoles.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / rolesRowsPerPage));
+  if (rolesCurrentPage > totalPages) rolesCurrentPage = totalPages;
+
+  const start = (rolesCurrentPage - 1) * rolesRowsPerPage;
+  const pageRoles = filteredRoles.slice(start, start + rolesRowsPerPage);
+  
+  // Clear table body
+  rolesTbody.innerHTML = '';
+
+  // Add rows to table
+  pageRoles.forEach(role => {
+    const rolePerms = allRolePerms.filter(rp => rp.role_id == role.id);
+    const permCount = rolePerms.length;
+    
+    // Get permission names
+    const permNames = rolePerms.map(rp => {
+      const perm = allPermissions.find(p => p.id == rp.permission_id);
+      return perm ? perm.name : null;
+    }).filter(name => name).slice(0, 3); // Show only first 3
+    
+    const tr = document.createElement('tr');
+    
+    // Format date
+    let createdDate = 'N/A';
+    if (role.created_at) {
+      try {
+        createdDate = new Date(role.created_at).toLocaleDateString();
+      } catch (e) {
+        createdDate = role.created_at;
+      }
+    }
+    
+    tr.innerHTML = `
+      <td class="align-middle">
+        <div class="fw-bold">${role.name}</div>
+        <div class="text-muted small">${role.description || 'No description provided'}</div>
+        <div class="text-muted small mt-1">
+          <i class="bi bi-key"></i> ID: ${role.id}
+        </div>
+      </td>
+      <td class="align-middle">
+        ${permCount > 0 ? `
+          <div class="mb-1">
+            <span class="badge bg-primary">${permCount} permission(s)</span>
+          </div>
+          <div class="small">
+            ${permNames.map(name => `<span class="badge bg-secondary me-1 mb-1">${name}</span>`).join('')}
+            ${permCount > 3 ? `<span class="badge bg-light text-dark">+${permCount - 3} more</span>` : ''}
+          </div>
+        ` : `
+          <span class="text-muted fst-italic">No permissions assigned</span>
+        `}
+      </td>
+      <td class="align-middle">
+        <div class="small">
+          <i class="bi bi-calendar"></i> ${createdDate}
+        </div>
+      </td>
+      <td class="align-middle text-center">
+        <div class="action-btns">
+          <button class="btn btn-sm edit-role-btn" onclick="editRole(${role.id})" 
+                  title="Edit Role">
+            <i class="bi bi-pencil"></i>
+          </button>
+          <button class="btn btn-sm assign-perms-btn" onclick="assignPermissionsToRole(${role.id})" 
+                  title="Assign Permissions">
+            <i class="bi bi-shield-plus"></i>
+          </button>
+          <button class="btn btn-sm delete-role-btn" onclick="showDeleteRoleConfirm(${role.id})" 
+                  title="Delete Role">
+            <i class="bi bi-trash-fill"></i>
+          </button>
+        </div>
+      </td>
+    `;
+    
+    rolesTbody.appendChild(tr);
+  });
+
+  // Show empty state
+  if (filteredRoles.length === 0) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td colspan="4" class="text-center py-4">
+        <div class="empty-state">
+          <i class="bi bi-people"></i>
+          <p class="mt-2 fw-semibold">No roles found</p>
+          <p class="small">${query ? 'Try a different search term' : 'Click "New Role" to create one'}</p>
+        </div>
+      </td>
+    `;
+    rolesTbody.appendChild(tr);
+  }
+
+  // Update stats
+  if (rolesStats) {
+    rolesStats.innerHTML = `
+      <span class="badge bg-primary">${allRoles.length} Total Roles</span>
+      <span class="ms-2">Showing ${Math.min(start + 1, totalItems)}-${Math.min(start + pageRoles.length, totalItems)} of ${totalItems}</span>
+    `;
+  }
+
+  // Render pagination
+  renderRolesPagination(totalPages);
+}
+
+function renderRolesPagination(totalPages) {
+  rolesPagination.innerHTML = '';
+  
+  // Previous button
+  if (totalPages > 1) {
+    const prevLi = document.createElement('li');
+    prevLi.className = `page-item ${rolesCurrentPage === 1 ? 'disabled' : ''}`;
+    prevLi.innerHTML = `<a class="page-link" href="#"><i class="bi bi-chevron-left"></i></a>`;
+    prevLi.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (rolesCurrentPage > 1) {
+        rolesCurrentPage--;
+        renderRolesTable();
+      }
+    });
+    rolesPagination.appendChild(prevLi);
+  }
+
+  // Page numbers
+  const maxVisiblePages = 5;
+  let startPage = Math.max(1, rolesCurrentPage - Math.floor(maxVisiblePages / 2));
+  let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+  
+  if (endPage - startPage + 1 < maxVisiblePages) {
+    startPage = Math.max(1, endPage - maxVisiblePages + 1);
+  }
+
+  for (let i = startPage; i <= endPage; i++) {
+    const li = document.createElement('li');
+    li.className = `page-item ${i === rolesCurrentPage ? 'active' : ''}`;
+    li.innerHTML = `<a class="page-link" href="#">${i}</a>`;
+    li.addEventListener('click', e => {
+      e.preventDefault();
+      rolesCurrentPage = i;
+      renderRolesTable();
+    });
+    rolesPagination.appendChild(li);
+  }
+
+  // Next button
+  if (totalPages > 1) {
+    const nextLi = document.createElement('li');
+    nextLi.className = `page-item ${rolesCurrentPage === totalPages ? 'disabled' : ''}`;
+    nextLi.innerHTML = `<a class="page-link" href="#"><i class="bi bi-chevron-right"></i></a>`;
+    nextLi.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (rolesCurrentPage < totalPages) {
+        rolesCurrentPage++;
+        renderRolesTable();
+      }
+    });
+    rolesPagination.appendChild(nextLi);
+  }
+}
+
+
+
+
+
+// Function to set active link based on current page
+function setActiveSidebarLink() {
+  // Get current page filename
+  const currentPage = window.location.pathname.split('/').pop();
+  
+  const navLinks = document.querySelectorAll('#sidebar .nav-link');
+  
+  navLinks.forEach(link => {
+    const linkHref = link.getAttribute('href');
+    
+    // Check if current page matches link href
+    if (linkHref === currentPage) {
+      link.classList.add('active');
+    } else {
+      link.classList.remove('active');
+    }
+  });
+}
+
+// Use this code after sidebar is loaded
+fetch('sidebar.html')
+  .then(response => response.text())
+  .then(data => {
+    document.getElementById('sidebar').innerHTML = data;
+    
+    // Set active link after sidebar is loaded
+    setTimeout(setActiveSidebarLink, 100);
+  })
+  .catch(error => {
+    console.error('Sidebar load error:', error);
+  });
+
+
+
+
+
+
+
+
+// ==================== PERMISSIONS ASSIGNMENT TAB ====================
+function renderPermissionsTable() {
+  const query = (permSearchInput.value || '').trim().toLowerCase();
+  
+  // Create rows with role permissions
+  let rows = allRoles.map(role => {
+    const rolePerms = allRolePerms
+      .filter(rp => rp.role_id == role.id)
+      .map(rp => {
+        const perm = allPermissions.find(p => p.id == rp.permission_id);
+        return perm ? perm.name : null;
+      })
+      .filter(name => name !== null);
+    
+    return {
+      roleId: role.id,
+      roleName: role.name,
+      roleDescription: role.description || 'No description',
+      permissions: rolePerms,
+      permCount: rolePerms.length
+    };
+  });
+
+  // Apply search filter
+  if (query) {
+    rows = rows.filter(r => 
+      r.roleName.toLowerCase().includes(query) ||
+      r.permissions.some(p => p.toLowerCase().includes(query)) ||
+      r.roleDescription.toLowerCase().includes(query)
+    );
+  }
+
+  const totalItems = rows.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / permsRowsPerPage));
+  if (permsCurrentPage > totalPages) permsCurrentPage = totalPages;
+
+  const start = (permsCurrentPage - 1) * permsRowsPerPage;
+  const pageRows = rows.slice(start, start + permsRowsPerPage);
+  
+  // Clear table body
+  permsTbody.innerHTML = '';
+
+  // Add rows to table
+  pageRows.forEach(row => {
+    const tr = document.createElement('tr');
+    
+    // Permissions display with badges
+    let permsHTML = '';
+    if (row.permissions.length > 0) {
+      permsHTML = row.permissions.map(perm => 
+        `<span class="badge bg-primary me-1 mb-1">${perm}</span>`
+      ).join('');
+    } else {
+      permsHTML = '<span class="text-muted fst-italic">No permissions assigned</span>';
+    }
+
+    tr.innerHTML = `
+      <td class="align-middle">
+        <div class="fw-bold">${row.roleName}</div>
+        <div class="text-muted small">${row.roleDescription}</div>
+      </td>
+      <td class="align-middle">${permsHTML}</td>
+      <td class="align-middle text-center">
+        <div class="action-btns">
+          <button class="btn btn-sm btn-warning" onclick="editPermissionsForRole(${row.roleId})" 
+                  title="Edit Permissions">
+            <i class="bi bi-pencil"></i>
+          </button>
+          <button class="btn btn-sm delete-perms-btn" onclick="showDeletePermsConfirm(${row.roleId})" 
+                  title="Delete Only Permissions">
+            <i class="bi bi-trash"></i>
+          </button>
+        </div>
+      </td>
+    `;
+    
+    permsTbody.appendChild(tr);
+  });
+
+  // Show empty state
+  if (rows.length === 0) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td colspan="3" class="text-center py-4">
+        <div class="empty-state">
+          <i class="bi bi-shield"></i>
+          <p class="mt-2 fw-semibold">No role permissions found</p>
+          <p class="small">${query ? 'Try a different search term' : 'Click "Assign Permissions" to assign permissions to roles'}</p>
+        </div>
+      </td>
+    `;
+    permsTbody.appendChild(tr);
+  }
+
+  // Update stats
+  if (permsStats) {
+    permsStats.innerHTML = `
+      <span class="badge bg-primary">${allRoles.length} Roles</span>
+      <span class="badge bg-success mx-2">${allPermissions.length} Permissions</span>
+      <span class="badge bg-info">${allRolePerms.length} Assignments</span>
+      <span class="ms-2">Showing ${Math.min(start + 1, totalItems)}-${Math.min(start + pageRows.length, totalItems)} of ${totalItems}</span>
+    `;
+  }
+
+  // Render pagination
+  renderPermissionsPagination(totalPages);
+}
+
+function renderPermissionsPagination(totalPages) {
+  permsPagination.innerHTML = '';
+  
+  // Previous button
+  if (totalPages > 1) {
+    const prevLi = document.createElement('li');
+    prevLi.className = `page-item ${permsCurrentPage === 1 ? 'disabled' : ''}`;
+    prevLi.innerHTML = `<a class="page-link" href="#"><i class="bi bi-chevron-left"></i></a>`;
+    prevLi.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (permsCurrentPage > 1) {
+        permsCurrentPage--;
+        renderPermissionsTable();
+      }
+    });
+    permsPagination.appendChild(prevLi);
+  }
+
+  // Page numbers
+  const maxVisiblePages = 5;
+  let startPage = Math.max(1, permsCurrentPage - Math.floor(maxVisiblePages / 2));
+  let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+  
+  if (endPage - startPage + 1 < maxVisiblePages) {
+    startPage = Math.max(1, endPage - maxVisiblePages + 1);
+  }
+
+  for (let i = startPage; i <= endPage; i++) {
+    const li = document.createElement('li');
+    li.className = `page-item ${i === permsCurrentPage ? 'active' : ''}`;
+    li.innerHTML = `<a class="page-link" href="#">${i}</a>`;
+    li.addEventListener('click', e => {
+      e.preventDefault();
+      permsCurrentPage = i;
+      renderPermissionsTable();
+    });
+    permsPagination.appendChild(li);
+  }
+
+  // Next button
+  if (totalPages > 1) {
+    const nextLi = document.createElement('li');
+    nextLi.className = `page-item ${permsCurrentPage === totalPages ? 'disabled' : ''}`;
+    nextLi.innerHTML = `<a class="page-link" href="#"><i class="bi bi-chevron-right"></i></a>`;
+    nextLi.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (permsCurrentPage < totalPages) {
+        permsCurrentPage++;
+        renderPermissionsTable();
+      }
+    });
+    permsPagination.appendChild(nextLi);
+  }
+}
+
+// ==================== ROLE MANAGEMENT FUNCTIONS ====================
+
+// Create new role
+btnNewRole.addEventListener('click', () => {
+  roleForm.reset();
+  roleToEdit = null;
+  roleModalTitle.textContent = "Create New Role";
+  roleModal.show();
+});
+
+// Edit existing role
+window.editRole = (roleId) => {
+  const role = allRoles.find(r => r.id == roleId);
+  if (!role) {
+    showAlert('Role not found', 'danger', 3000, 'roles');
+    return;
+  }
+  
+  roleToEdit = roleId;
+  document.getElementById("roleName").value = role.name;
+  document.getElementById("roleDescription").value = role.description || '';
+  roleModalTitle.textContent = `Edit Role: ${role.name}`;
+  roleModal.show();
+};
+
+// Assign permissions to role from roles tab
+window.assignPermissionsToRole = (roleId) => {
+  const role = allRoles.find(r => r.id == roleId);
+  if (!role) {
+    showAlert('Role not found', 'danger', 3000, 'roles');
+    return;
+  }
+  
+  // Switch to permissions tab
+  document.getElementById('permissions-tab').click();
+  
+  // Set the role in dropdown
+  document.getElementById("roleId").value = roleId;
+  
+  // Check permissions for this role
+  const rolePermissions = allRolePerms
+    .filter(rp => rp.role_id == roleId)
+    .map(rp => rp.permission_id);
+  
+  document.querySelectorAll('.permission-checkbox').forEach(cb => {
+    cb.checked = rolePermissions.includes(parseInt(cb.value));
+  });
+  
+  permModalTitle.textContent = `Assign Permissions to ${role.name}`;
+  
+  // Show modal after a small delay
+  setTimeout(() => {
+    permissionModal.show();
+  }, 300);
+};
+
+// Edit permissions for role from permissions tab
+window.editPermissionsForRole = (roleId) => {
+  const role = allRoles.find(r => r.id == roleId);
+  if (!role) {
+    showAlert('Role not found', 'danger', 3000, 'permissions');
+    return;
+  }
+  
+  document.getElementById("roleId").value = roleId;
+  
+  const rolePermissions = allRolePerms
+    .filter(rp => rp.role_id == roleId)
+    .map(rp => rp.permission_id);
+  
+  document.querySelectorAll('.permission-checkbox').forEach(cb => {
+    cb.checked = rolePermissions.includes(parseInt(cb.value));
+  });
+  
+  permModalTitle.textContent = `Edit Permissions for ${role.name}`;
+  permissionModal.show();
+};
+
+// Assign permissions modal button
+btnNewPermission.addEventListener('click', () => {
+  permissionForm.reset();
+  document.querySelectorAll('.permission-checkbox').forEach(cb => {
+    cb.checked = false;
+  });
+  permModalTitle.textContent = "Assign Permissions to Role";
+  permissionModal.show();
+});
+
+// ==================== FORM SUBMISSIONS ====================
+
+// Submit role form (create/edit)
+roleForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  
+  const name = document.getElementById("roleName").value.trim();
+  const description = document.getElementById("roleDescription").value.trim();
+  
+  if (!name) {
+    showAlert('Role name is required', 'warning', 3000, 'roles');
+    return;
+  }
+  
+  const submitBtn = document.getElementById("roleSubmitBtn");
+  const originalBtnText = submitBtn.innerHTML;
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Saving...';
+  
+  try {
+    let response;
+    let url = `${API_BASE}roles/`;
+    let method = 'POST';
+    
+    if (roleToEdit) {
+      // Update existing role
+      url = `${API_BASE}roles/${roleToEdit}/`;
+      method = 'PUT';
+    }
+    
+    response = await fetch(url, {
+      method: method,
+      headers: { 
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({ name, description })
+    });
+
+    if (response.ok) {
+      const result = await response.json();
+      roleModal.hide();
+      showAlert(
+        roleToEdit ? `✅ Role "${name}" updated successfully` : `✅ Role "${name}" created successfully`,
+        'success',
+        3000,
+        'roles'
+      );
+      loadBaseData();
+    } else {
+      const errorData = await response.json();
+      throw new Error(errorData.detail || 'Failed to save role');
+    }
+  } catch (error) {
+    console.error('Save role error:', error);
+    showAlert(`❌ Error: ${error.message}`, 'danger', 3000, 'roles');
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = originalBtnText;
+  }
+});
+
+// Submit permissions form
+permissionForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  
+  const roleId = parseInt(document.getElementById("roleId").value);
+  if (!roleId) {
+    showAlert('Please select a role', 'warning', 3000, 'permissions');
+    return;
+  }
+  
+  const permissionIds = Array.from(document.querySelectorAll('.permission-checkbox:checked'))
+    .map(cb => parseInt(cb.value));
+  
+  const submitBtn = document.getElementById("permSubmitBtn");
+  const originalBtnText = submitBtn.innerHTML;
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Saving...';
+  
+  try {
+    // First, delete existing permissions for this role
+    const existingPerms = allRolePerms.filter(rp => rp.role_id === roleId);
+    if (existingPerms.length > 0) {
+      for (const rp of existingPerms) {
+        await fetch(`${API_BASE}role-permissions/${rp.id}`, {
+          method: 'DELETE'
+        }).catch(err => console.warn('Error deleting permission:', err));
+      }
+    }
+    
+    // Then add new permissions (if any selected)
+    if (permissionIds.length > 0) {
+      for (const pid of permissionIds) {
+        await fetch(`${API_BASE}role-permissions/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role_id: roleId, permission_id: pid })
+        });
+      }
+    }
+    
+    permissionModal.hide();
+    showAlert('✅ Role permissions updated successfully', 'success', 3000, 'permissions');
+    loadBaseData();
+  } catch (error) {
+    console.error('Save permissions error:', error);
+    showAlert(`❌ Error saving permissions: ${error.message}`, 'danger', 3000, 'permissions');
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = originalBtnText;
+  }
+});
+
+// ==================== DELETE FUNCTIONS ====================
+
+// Show delete ROLE confirmation
+window.showDeleteRoleConfirm = (roleId) => {
+  const role = allRoles.find(r => r.id == roleId);
+  if (!role) return;
+  
+  roleToDelete = roleId;
+  
+  const rolePerms = allRolePerms.filter(rp => rp.role_id == roleId);
+  const permCount = rolePerms.length;
+  
+  // Reset checkboxes
+  confirmRoleDeleteCheckbox.checked = false;
+  confirmUsersAffectedCheckbox.checked = false;
+  
+  confirmRoleMessage.innerHTML = `
+    <div class="alert alert-danger border-danger">
+      <h6 class="alert-heading"><i class="bi bi-exclamation-octagon-fill"></i> WARNING: Permanent Deletion</h6>
+      <p class="mb-1">You are about to delete the role: <strong>"${role.name}"</strong></p>
+      <p class="mb-0">This will also delete <strong class="text-danger">${permCount} associated permission(s)</strong>.</p>
+    </div>
+    <div class="alert alert-warning mt-2">
+      <i class="bi bi-people-fill"></i> Users with this role will need to be reassigned.
+    </div>
+  `;
+  
+  confirmRoleDeleteBtn.disabled = false;
+  deleteRoleSpinner.classList.add('d-none');
+  confirmRoleDeleteBtn.innerHTML = '<i class="bi bi-trash-fill me-1"></i> Delete Role Completely';
+  
+  confirmRoleDeleteModal.show();
+};
+
+// Show delete PERMISSIONS only confirmation
+window.showDeletePermsConfirm = (roleId) => {
+  const role = allRoles.find(r => r.id == roleId);
+  if (!role) return;
+  
+  roleToDelete = roleId;
+  
+  const rolePerms = allRolePerms.filter(rp => rp.role_id == roleId);
+  const permCount = rolePerms.length;
+  
+  if (permCount === 0) {
+    showAlert('This role has no permissions to delete', 'info', 3000, 'permissions');
+    return;
+  }
+  
+  confirmPermsMessage.innerHTML = `
+    <p>Delete all permissions for role: <strong>"${role.name}"</strong>?</p>
+    <div class="alert alert-info">
+      <i class="bi bi-info-circle-fill"></i> 
+      This will remove <strong>${permCount} permission(s)</strong> but keep the role.
+    </div>
+    <div class="text-muted small">
+      Permissions to be removed: 
+      <div class="mt-1">
+        ${rolePerms.map(rp => {
+          const perm = allPermissions.find(p => p.id == rp.permission_id);
+          return `<span class="badge bg-secondary me-1 mb-1">${perm ? perm.name : 'Unknown'}</span>`;
+        }).join('')}
+      </div>
+    </div>
+  `;
+  
+  confirmPermsDeleteBtn.disabled = false;
+  deletePermsSpinner.classList.add('d-none');
+  confirmPermsDeleteBtn.innerHTML = '<i class="bi bi-trash me-1"></i> Delete Only Permissions';
+  
+  confirmPermsDeleteModal.show();
+};
+
+// Delete ROLE completely (with all permissions)
+confirmRoleDeleteBtn.addEventListener('click', async () => {
+  if (!confirmRoleDeleteCheckbox.checked || !confirmUsersAffectedCheckbox.checked) {
+    showAlert('Please confirm both checkboxes before deleting', 'warning', 3000, 'roles');
+    return;
+  }
+  
+  const role = allRoles.find(r => r.id == roleToDelete);
+  if (!role) return;
+  
+  deleteRoleSpinner.classList.remove('d-none');
+  confirmRoleDeleteBtn.disabled = true;
+  confirmRoleDeleteBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Deleting...';
+  
+  try {
+    const response = await fetch(`${API_BASE}roles/${roleToDelete}/`, {
+      method: 'DELETE',
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json'
+      }
+    });
+
+    if (response.ok) {
+      const result = await response.json();
+      confirmRoleDeleteModal.hide();
+      showAlert(`✅ Role "${role.name}" and all its permissions deleted successfully`, 'success', 3000, 'roles');
+      loadBaseData();
+      return;
+    }
+
+    let errorMessage = `Error: ${response.status} ${response.statusText}`;
+    try {
+      const errorData = await response.json();
+      if (errorData.detail) {
+        errorMessage = errorData.detail;
+      }
+    } catch (e) {
+      // Ignore JSON parse error
+    }
+
+    showAlert(`❌ Delete failed: ${errorMessage}`, 'danger', 3000, 'roles');
+    
+  } catch (error) {
+    console.error('Delete error:', error);
+    showAlert(`❌ Network error: ${error.message}`, 'danger', 3000, 'roles');
+  } finally {
+    deleteRoleSpinner.classList.add('d-none');
+    confirmRoleDeleteBtn.disabled = false;
+    confirmRoleDeleteBtn.innerHTML = '<i class="bi bi-trash-fill me-1"></i> Delete Role Completely';
+  }
+});
+
+// Delete ONLY permissions (keep role)
+confirmPermsDeleteBtn.addEventListener('click', async () => {
+  const role = allRoles.find(r => r.id == roleToDelete);
+  if (!role) return;
+  
+  deletePermsSpinner.classList.remove('d-none');
+  confirmPermsDeleteBtn.disabled = true;
+  confirmPermsDeleteBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Deleting...';
+  
+  try {
+    // Find all role-permission assignments for this role
+    const rolePerms = allRolePerms.filter(rp => rp.role_id == roleToDelete);
+    
+    // Delete each one individually
+    let deletedCount = 0;
+    for (const rp of rolePerms) {
+      const response = await fetch(`${API_BASE}role-permissions/${rp.id}`, {
+        method: 'DELETE',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (response.ok) {
+        deletedCount++;
+      }
+    }
+    
+    confirmPermsDeleteModal.hide();
+    showAlert(`✅ ${deletedCount} permission(s) removed from role "${role.name}"`, 'success', 3000, 'permissions');
+    loadBaseData();
+    
+  } catch (error) {
+    console.error('Delete permissions error:', error);
+    showAlert(`❌ Error: ${error.message}`, 'danger', 3000, 'permissions');
+  } finally {
+    deletePermsSpinner.classList.add('d-none');
+    confirmPermsDeleteBtn.disabled = false;
+    confirmPermsDeleteBtn.innerHTML = '<i class="bi bi-trash me-1"></i> Delete Only Permissions';
+  }
+});
+
+// ==================== HELPER FUNCTIONS ====================
+window.selectAllPermissions = () => {
+  document.querySelectorAll('.permission-checkbox').forEach(cb => {
+    cb.checked = true;
+  });
+};
+
+window.deselectAllPermissions = () => {
+  document.querySelectorAll('.permission-checkbox').forEach(cb => {
+    cb.checked = false;
+  });
+};
+
+// ==================== EVENT LISTENERS ====================
+roleSearchInput.addEventListener('input', () => {
+  rolesCurrentPage = 1;
+  renderRolesTable();
+});
+
+permSearchInput.addEventListener('input', () => {
+  permsCurrentPage = 1;
+  renderPermissionsTable();
+});
+
+roleRowsSelect.addEventListener('change', (e) => {
+  rolesRowsPerPage = parseInt(e.target.value);
+  rolesCurrentPage = 1;
+  renderRolesTable();
+});
+
+permRowsSelect.addEventListener('change', (e) => {
+  permsRowsPerPage = parseInt(e.target.value);
+  permsCurrentPage = 1;
+  renderPermissionsTable();
+});
+
+btnRefresh.addEventListener('click', () => {
+  loadBaseData();
+  showAlert('🔄 Data refreshed', 'info', 2000, 'roles');
+});
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', () => {
+  loadBaseData();
+});
+
+// Close sidebar when clicking outside on mobile
+document.addEventListener('click', (e) => {
+  if (window.innerWidth < 992 && 
+      !sidebar.contains(e.target) && 
+      e.target.id !== 'hamburgerBtn' &&
+      !sidebar.classList.contains('hidden')) {
+    closeSidebar();
+  }
+});
+</script>
+
+</body>
+</html>
